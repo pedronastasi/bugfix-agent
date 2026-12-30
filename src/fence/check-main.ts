@@ -135,7 +135,12 @@ const credential = (): http.OutgoingHttpHeaders =>
 const verdict = (path: string, headers: http.OutgoingHttpHeaders, extra: object = {}) =>
   new Promise<string>((resolve, reject) => {
     const request = http.request(
-      { socketPath: SOCKET, path, method: 'POST', headers: { ...headers, [CHECK_HEADER]: '1' } },
+      {
+        socketPath: SOCKET,
+        path,
+        method: 'POST',
+        headers: { ...headers, [CHECK_HEADER]: process.env.FENCE_CHECK_SECRET ?? '' },
+      },
       response => {
         let text = '';
         response.on('data', chunk => (text += chunk));

@@ -22,6 +22,7 @@ const socket = need('FENCE_SOCKET');
 createGatekeeper({
   credential,
   limit,
+  checkSecret: need('FENCE_CHECK_SECRET'),
   upstream: { protocol: 'https:', host: 'api.anthropic.com', port: 443 },
   log: entry => process.stdout.write(`${JSON.stringify(entry)}\n`),
 }).listen(socket, () => {

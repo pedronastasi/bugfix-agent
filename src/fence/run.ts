@@ -103,6 +103,7 @@ export async function runInFence(options: RunOptions, seams: Seams = {}): Promis
   const folder = mkdtempSync(join(tmpdir(), 'fence-'));
   chmodSync(folder, 0o700);
 
+  const checkSecret = randomBytes(16).toString('hex');
   const inBox =
     credential.kind === 'api-key'
       ? `placeholder-${randomBytes(16).toString('hex')}`
@@ -132,13 +133,24 @@ export async function runInFence(options: RunOptions, seams: Seams = {}): Promis
       [
         ...['run', '--detach', '--init', '--name', gatekeeper, ...user, ...HARDENED],
         ...['--mount', `type=bind,source=${folder},target=${SOCKET_FOLDER}`],
-        ...['--env', 'FENCE_IN_BOX', '--env', 'FENCE_REAL', '--env', `FENCE_LIMIT=${limit}`],
+        ...[
+          '--env',
+          'FENCE_IN_BOX',
+          '--env',
+          'FENCE_REAL',
+          '--env',
+          'FENCE_CHECK_SECRET',
+          '--env',
+          `FENCE_LIMIT=${limit}`,
+        ],
         ...['--env', `FENCE_CREDENTIAL_KIND=${credential.kind}`, '--env', `FENCE_SOCKET=${SOCKET}`],
         ...(seams.gatekeeper?.args ?? []),
         images.gatekeeper,
         ...(seams.gatekeeper?.command ?? ['node', '/fence/gatekeeper-main.ts']),
       ],
-      { env: { FENCE_IN_BOX: inBox, FENCE_REAL: credential.value } },
+      {
+        env: { FENCE_IN_BOX: inBox, FENCE_REAL: credential.value, FENCE_CHECK_SECRET: checkSecret },
+      },
     );
     if (started.code !== 0) throw new Error('the gatekeeper did not start');
     const socket = join(folder, 'gatekeeper.sock');
@@ -157,10 +169,13 @@ export async function runInFence(options: RunOptions, seams: Seams = {}): Promis
     const check = await docker(
       box(
         `fence-check-${id}`,
-        ['--env', `FENCE_FINGERPRINT=${print}`],
+        ['--env', `FENCE_FINGERPRINT=${print}`, '--env', 'FENCE_CHECK_SECRET'],
         seams.checkCommand ?? ['node', '/fence/check-main.ts'],
       ),
-      { env, seconds: seams.checkSeconds ?? CHECK_SECONDS },
+      {
+        env: { ...env, FENCE_CHECK_SECRET: checkSecret },
+        seconds: seams.checkSeconds ?? CHECK_SECONDS,
+      },
     );
     const open = openItems(check.code === 0 && !check.timedOut ? check.stdout : '');
     if (open.length > 0)
@@ -204,12 +219,9 @@ export function summaryOf(result: Result): string {
   else lines.push(`- The agent finished with code ${result.exitCode}`);
   const passed = result.entries.filter(({ outcome }) => outcome === 'passed').length;
   lines.push(`- Calls to the model: ${passed}`);
-  // The check's own refusals are expected, so only a run that got past it reports any.
-  if (result.outcome !== 'stopped') {
-    const last = result.entries.findLastIndex(({ outcome }) => outcome === 'checked');
-    const refused = result.entries.slice(last + 1).flatMap(({ rule }) => rule ?? []);
-    for (const rule of new Set(refused))
-      lines.push(`- Refused by rule \`${rule}\`: ${refused.filter(it => it === rule).length}`);
-  }
+  // The check's own refusals are expected.
+  const refused = result.entries.flatMap(({ rule, check }) => (rule && !check ? [rule] : []));
+  for (const rule of new Set(refused))
+    lines.push(`- Refused by rule \`${rule}\`: ${refused.filter(it => it === rule).length}`);
   return `${lines.join('\n')}\n`;
 }

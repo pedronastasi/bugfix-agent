@@ -48,7 +48,10 @@ async function start({
   const port = await listen(api, 0);
   const upstream = { protocol: 'http:' as const, host: '127.0.0.1', port };
   const log = (entry: Entry) => entries.push(entry);
-  await listen(createGatekeeper({ credential, limit, log, upstream }), socket());
+  await listen(
+    createGatekeeper({ credential, limit, checkSecret: 'check', log, upstream }),
+    socket(),
+  );
 }
 
 type Sent = { path?: string; method?: string; headers?: http.OutgoingHttpHeaders; body?: string };
@@ -121,11 +124,21 @@ describe('a request that holds (specs/002 V3, V5)', () => {
     expect(received[0]?.body).not.toContain('web_fetch');
   });
 
-  it('is answered here, with no call, when it only asks for a verdict', async () => {
+  it('is answered here, with no call, when it comes from the check', async () => {
     await start();
-    const headers = { 'x-api-key': 'placeholder', 'x-fence-check': '1' };
+    const headers = { 'x-api-key': 'placeholder', 'x-fence-check': 'check' };
     expect((await send({ headers })).text).toBe('{"fence":"passed"}');
     expect(received).toHaveLength(0);
+    expect(entries).toMatchObject([{ outcome: 'checked', check: true }]);
+  });
+
+  it('is an ordinary one when the box only claims to be the check', async () => {
+    await start();
+    const headers = { 'x-api-key': 'placeholder', 'x-fence-check': 'guess' };
+    expect((await send({ headers })).text).toContain('finished');
+    await send({ headers, path: '/v1/files' });
+    expect(entries).toMatchObject([{ outcome: 'passed' }, { outcome: 'refused' }]);
+    for (const entry of entries) expect(entry.check).toBeUndefined();
   });
 });
 
@@ -170,8 +183,9 @@ describe('a request that breaks a rule (specs/002 V3)', () => {
 
   it('is refused by size once it passes the limit', async () => {
     await start();
-    const answer = await send({ body: 'a'.repeat(33 * 1024 * 1024) }).catch(() => undefined);
-    if (answer) expect(answer.text).toContain('Rule: size.');
+    const answer = await send({ body: 'a'.repeat(33 * 1024 * 1024) });
+    expect(answer.status).toBe(400);
+    expect(answer.text).toContain('Rule: size.');
     expect(entries).toMatchObject([{ outcome: 'refused', rule: 'size' }]);
     expect(received).toHaveLength(0);
   });

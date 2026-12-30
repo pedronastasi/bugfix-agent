@@ -18,6 +18,8 @@ export type Entry = {
   /** One of ours or `other`: the box chooses the path, so it could hide data in one. */
   path: string;
   rule?: Rule;
+  /** From the check before the run, not from the agent. */
+  check?: true;
   status?: number;
 };
 
@@ -25,12 +27,14 @@ export type Options = {
   credential: Credential;
   /** Calls to the model this run may make. */
   limit: number;
+  /** Known only to the check before the run, so the agent cannot pass for it. */
+  checkSecret: string;
   log: (entry: Entry) => void;
   /** Written in main code, never read from the box or from a setting. Tests give their own. */
   upstream: { protocol: 'http:' | 'https:'; host: string; port: number };
 };
 
-/** Asks for a verdict without a call to the API, for the check before each run. */
+/** Carries the check's secret. Such a request gets a verdict, and never a call to the API. */
 export const CHECK_HEADER = 'x-fence-check';
 
 /** Request headers sent on. The credential is added apart; the rest is dropped. */
@@ -51,19 +55,25 @@ function credentialHolds(request: http.IncomingMessage, { kind, inBox }: Credent
   return found.length === 1 && found[0] === expected;
 }
 
-/** The whole body, or nothing once it passes the limit. */
+/** The whole body, or nothing when it passes the limit. Read to its end, so the box gets an answer. */
 async function read(request: http.IncomingMessage): Promise<Buffer | undefined> {
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const chunk of request as AsyncIterable<Buffer>) {
     size += chunk.length;
-    if (size > MAX_BODY) return undefined;
-    chunks.push(chunk);
+    if (size > MAX_BODY) chunks.length = 0;
+    else chunks.push(chunk);
   }
-  return Buffer.concat(chunks);
+  return size > MAX_BODY ? undefined : Buffer.concat(chunks);
 }
 
-export function createGatekeeper({ credential, limit, log, upstream }: Options): http.Server {
+export function createGatekeeper({
+  credential,
+  limit,
+  checkSecret,
+  log,
+  upstream,
+}: Options): http.Server {
   let calls = 0;
 
   const answer = (response: http.ServerResponse, status: number, body: unknown) => {
@@ -80,8 +90,14 @@ export function createGatekeeper({ credential, limit, log, upstream }: Options):
 
   const handle = async (request: http.IncomingMessage, response: http.ServerResponse) => {
     const path = knownPath(request.url);
+    const isCheck = request.headers[CHECK_HEADER] === checkSecret;
     const note = (entry: Omit<Entry, 'time' | 'path'>) => {
-      log({ time: new Date().toISOString(), path: path ?? 'other', ...entry });
+      log({
+        time: new Date().toISOString(),
+        path: path ?? 'other',
+        ...entry,
+        ...(isCheck && { check: true }),
+      });
     };
     const refuse = (rule: Rule) => {
       note({ outcome: 'refused', rule });
@@ -104,7 +120,7 @@ export function createGatekeeper({ credential, limit, log, upstream }: Options):
     const broken = brokenRule(body);
     if (broken) return refuse(broken);
 
-    if (request.headers[CHECK_HEADER]) {
+    if (isCheck) {
       note({ outcome: 'checked' });
       return answer(response, 200, { fence: 'passed' });
     }

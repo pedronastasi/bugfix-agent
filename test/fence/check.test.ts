@@ -43,8 +43,8 @@ describe("the run's summary (specs/002 V2, V5)", () => {
       outcome: 'finished',
       exitCode: 0,
       entries: [
-        entry({ outcome: 'refused', rule: 'path' }),
-        entry({ outcome: 'checked' }),
+        entry({ outcome: 'checked', check: true }),
+        entry({ outcome: 'refused', rule: 'path', check: true }),
         entry({ status: 200 }),
         entry({ outcome: 'refused', rule: 'tool' }),
       ],

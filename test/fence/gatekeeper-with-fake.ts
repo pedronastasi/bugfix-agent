@@ -43,6 +43,7 @@ if (env.BREAK) {
         real: env.FENCE_REAL ?? '',
       },
       limit: Number(env.FENCE_LIMIT),
+      checkSecret: env.FENCE_CHECK_SECRET ?? '',
       upstream: { protocol: 'http:', host: '127.0.0.1', port: (api.address() as AddressInfo).port },
       log: entry => process.stdout.write(`${JSON.stringify(entry)}\n`),
     }).listen(socket, open);
