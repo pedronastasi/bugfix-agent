@@ -15,6 +15,6 @@ test fails the check.
 | [000 — Constitution](000-constitution.md)                                                               | standing    | —           | —   | 1     | —            | —      |
 | [001 — An Agent Proposes Fixes It Can Prove](001-an-agent-proposes-fixes-it-can-prove.md)               | specified   | —           | —   | —     | —            | [0001] |
 | [002 — The Fence Passes On Only Calls to the Model](002-the-fence-passes-on-only-calls-to-the-model.md) | implemented | 2026-12-30  | #8  | 6     | C2           | [0001] |
-| [003 — A Fix Is Proved by Three Runs of the Tests](003-a-fix-is-proved-by-three-runs-of-the-tests.md)   | specified   | —           | —   | 4     | C2           | —      |
+| [003 — A Fix Is Proved by Three Runs of the Tests](003-a-fix-is-proved-by-three-runs-of-the-tests.md)   | implemented | 2026-12-30  | —   | 4     | C2           | —      |
 
 [0001]: ../docs/adr/0001-pi-runs-the-agent-so-any-model-can.md

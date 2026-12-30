@@ -5,11 +5,19 @@ and proposes a fix with proof: a test that failed without the fix and passed
 with it. It never merges.
 
 **It cannot be used yet.** The design is in
-[spec 001](specs/001-an-agent-proposes-fixes-it-can-prove.md). Only the
-closed box the agent runs in is built. The agent is [Pi](https://pi.dev/), with
+[spec 001](specs/001-an-agent-proposes-fixes-it-can-prove.md). Two parts are
+built: the closed box the agent runs in, and the check that proves a fix.
+
+The agent is [Pi](https://pi.dev/), with
 the model each caller chooses, and the box lets out nothing but calls to that
 model, as [spec 002](specs/002-the-fence-passes-on-only-calls-to-the-model.md)
 says. `pnpm test:fence` starts it with Docker, against a fake API.
+
+The check runs the project's tests three times: as they are, with only the tests
+of the change, and with the whole change. They must pass, fail and pass, in
+containers with no network, as
+[spec 003](specs/003-a-fix-is-proved-by-three-runs-of-the-tests.md) says.
+`pnpm test:check` tries it with Docker, on invented projects.
 
 ## The provider and its key
 

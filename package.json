@@ -24,7 +24,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run",
-    "test:fence": "FENCE_DOCKER=1 vitest run test/fence/docker.test.ts"
+    "test:fence": "FENCE_DOCKER=1 vitest run test/fence/docker.test.ts",
+    "test:check": "CHECK_DOCKER=1 vitest run test/check/docker.test.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

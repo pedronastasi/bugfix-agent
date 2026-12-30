@@ -1,5 +1,6 @@
 ---
-status: specified
+status: implemented
+implemented: 2026-12-30
 constitution: [C2]
 ---
 
