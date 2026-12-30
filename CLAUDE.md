@@ -4,9 +4,11 @@
 
 A GitHub Actions workflow that takes an issue holding a production error, looks
 for its cause with an AI agent, and proposes a fix with a test that failed
-without it. The design is `specs/001`. Only the fence is
-built, the closed box the agent (Pi, ADR-0001) runs in: `src/fence/`, `specs/002`. This repository is
-public and holds invented examples only.
+without it. The design is `specs/001`. Two parts are
+built: the fence, the closed box the agent (Pi, ADR-0001) runs in
+(`src/fence/`, `specs/002`), and the check, which proves a change with three
+runs of the tests (`src/check/`, `specs/003`). This repository is public and
+holds invented examples only.
 
 ## Commands
 
@@ -17,6 +19,7 @@ public and holds invented examples only.
 | `pnpm format:check` | Prettier; `pnpm format` applies      |
 | `pnpm test`         | Vitest                               |
 | `pnpm test:fence`   | The fence's containers; needs Docker |
+| `pnpm test:check`   | The check's containers; needs Docker |
 
 ## Conventions
 

@@ -114,8 +114,9 @@ reads. Before it starts, the job tests the fence from inside and stops if
 anything gets out (`specs/002`).
 
 **`check` is fenced too**, on a new machine, with no network at all and no
-credential, since it runs what the agent wrote. A project whose tests need the
-network gets a comment with the suggested change, not a pull request.
+credential, since it runs what the agent wrote. Only the installation has a
+network, before the change is there (`specs/003`). A project whose tests need
+the network gets a comment with the suggested change, not a pull request.
 
 ## The fence passes on calls to the model, not a host
 
@@ -127,20 +128,14 @@ to the model, made with the caller's credential, and refuses the rest.
 
 ## A fix needs a test that fails without it
 
-`check` installs the default branch and runs the tests three times:
+`check` runs the tests of the default branch three times: as they are, with only
+the test files of the change, and with the whole change. They must pass, fail
+and pass. `specs/003` defines it: how the runs are kept apart, how they are
+read, and what stops them.
 
-1. as they are, and they must pass;
-2. with only the test files of the change, and they must fail;
-3. with the whole change, and they must pass.
-
-The first run is what gives the second a meaning: a suite that was already
-failing proves nothing. The result is read from outside the container, by exit
-code. In the second run, a test that fails because it cannot load, a missing
-import for instance, looks the same as one that shows the defect, so the pull
-request quotes how it failed for the reviewer.
-
-A change that deletes or edits an existing test is not refused, but the pull
-request says so first.
+The pull request quotes how the second run failed, since a test that cannot load
+fails too. A change that deletes or edits an existing test is not refused, but
+the pull request says so first.
 
 ## `publish` trusts nothing it gets
 
@@ -239,10 +234,7 @@ is pinned the same way, actions by commit and images by digest.
 2. A test of the workflow fails unless each job has the access in its table and
    no more, none has `id-token`, and every action and image is pinned.
 3. The fence is verified by `specs/002`.
-4. A test gives `check` invented changes and fails unless it refuses one whose
-   tests pass without the fix, one whose tests fail with it, one with no test,
-   and any change to a suite that already failed; and unless the stub there
-   reaches no host.
+4. The proof is verified by `specs/003`.
 5. A test runs `publish` against a fake GitHub and fails unless each proposal
    writes only what its row says, each refusal refuses, hostile text leaves no
    mention, link or image, a credential in the answer, in the patch or in a
