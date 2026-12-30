@@ -1,6 +1,6 @@
 ---
 status: specified
-adr: []
+adr: [0001]
 ---
 
 # 001 — An Agent Proposes Fixes It Can Prove
@@ -11,8 +11,8 @@ takes, what the agent can reach, how a fix is proved and what may be published.
 It leaves out collecting errors, opening the issues, and merging, deploying or
 closing anything.
 
-What this says of Claude Code and GitHub was read in their documentation on
-2026-12-29.
+What this says of GitHub was read in its documentation on 2026-12-29, and of Pi
+on 2026-12-30.
 
 ## Two promises, and what each one means
 
@@ -56,8 +56,9 @@ A settings file on the caller's default branch holds:
   tests, and other repositories to read, at which version;
 - which issues to take: the label, the author, a text each must hold, and the
   start of a line that leaves one out;
-- the limits: issues in a run, turns, minutes, calls to the model, size of a
-  change;
+- the provider and the model, neither with a default (§ The caller chooses the
+  model);
+- the limits: issues in a run, minutes, calls to the model, size of a change;
 - patterns to mask in what is published, paths that may not change, and the
   prefix of a commit's title.
 
@@ -94,22 +95,23 @@ is how a caller turns it off.
 
 ## Four jobs, so that no single one can do harm
 
-| Job           | Runs                               | GitHub access                                          | Model credential      |
-| ------------- | ---------------------------------- | ------------------------------------------------------ | --------------------- |
-| `pick`        | our script                         | read pull requests, write issues                       | none                  |
-| `investigate` | the agent                          | read the code, held outside the fence                  | `specs/002`           |
-| `check`       | the tests, with the agent's change | read the code, held outside the fence                  | none                  |
-| `publish`     | our script                         | write code, pull requests and issues in one repository | only to search for it |
+| Job           | Runs                               | GitHub access                                          | Model credential |
+| ------------- | ---------------------------------- | ------------------------------------------------------ | ---------------- |
+| `pick`        | our script                         | read pull requests, write issues                       | none             |
+| `investigate` | the agent                          | read the code, held outside the fence                  | `specs/002`      |
+| `check`       | the tests, with the agent's change | read the code, held outside the fence                  | none             |
+| `publish`     | our script                         | write code, pull requests and issues in one repository | none             |
 
 Each job asks a GitHub App of the caller's for a token with only its row. The
 jobs have `contents: read`, and none asks for `id-token`: a caller's cloud
 account may trust any run of its repository.
 
 **`investigate` is fenced.** The agent runs in a container, not as root, with a
-copy of the code, its dependencies already installed, and no Docker socket.
-Claude Code's own command sandbox is not enough: its documentation says it is
-not a security boundary. Before the agent starts, the job tests the fence from
-inside and stops if anything gets out (`specs/002`).
+copy of the code, its dependencies already installed, and no Docker socket. The
+agent is Pi (ADR-0001). It runs any command the model asks for, so the container
+is what limits it, and it loads no settings or extensions from the code it
+reads. Before it starts, the job tests the fence from inside and stops if
+anything gets out (`specs/002`).
 
 **`check` is fenced too**, on a new machine, with no network at all and no
 credential, since it runs what the agent wrote. A project whose tests need the
@@ -117,8 +119,8 @@ network gets a comment with the suggested change, not a pull request.
 
 ## The fence passes on calls to the model, not a host
 
-The reflexive fence allows the host `api.anthropic.com`, which also stores files
-for anyone with a key and can be asked to fetch an address. So the agent's
+The reflexive fence allows the provider's host, which may also store files for
+anyone with a key and can be asked to fetch an address. So the agent's
 container has no network. Its one way out is a gatekeeper that passes on calls
 to the model, made with the caller's credential, and refuses the rest.
 `specs/002` defines it.
@@ -157,34 +159,36 @@ The agent's words are masked with the caller's patterns, cut at 4,000 characters
 and shown as text: no mention, link or image, since viewing an image sends its
 address to another server. **Everything the agent made is searched for
 credentials**: its words, the whole patch, the names of the files in it, and the
-title and branch made from them. The search looks for the shapes of known keys
-and, when the caller uses a subscription, for that token itself, plain or in
-base64, hexadecimal or reversed. A match stops the whole publication: no pull
-request and no quoted text, only a comment that says why. `publish` gets the
-token for this search alone, and never prints it.
+title and branch made from them. The search looks for the shapes of known keys,
+those of every provider on the list among them. The caller's own key was never
+in the box, so this is for a key left in the code. A match stops the whole
+publication: no pull request and no quoted text, only a comment that says why.
 
 It never merges or approves, and no setting makes it. The caller must have a
 ruleset that asks for a review on the default branch. `publish` reads the rules
 first and opens no pull request where none does.
 
-## Each caller brings their own credential
+## The caller chooses the model, and brings the key
 
-Anthropic's terms do not let a project offer its own login or pass a
-subscription's credentials on for its users, and ask developers to use API keys.
-So the project never holds a credential: each caller keeps their own, as a
-secret of their repository, and it goes only to Anthropic.
+The settings name one provider and one model, for the whole run. The provider is
+one of the list in `specs/002`: Anthropic, OpenAI, DeepSeek or OpenRouter, which
+passes requests on to most others. The model is any of that provider's that can
+call tools. There is no default, because the choice decides who reads the
+caller's code and what each issue costs. The proposal says which model wrote it.
 
-An API key with a spending limit is the documented way. A caller may instead
-give the token `claude setup-token` makes from their own subscription. Claude
-Code then holds it, unmodified, and the gatekeeper only checks that each request
-carries that token and no other. So the second promise is weaker here: an agent
-could put the token in its answer or in the code it changes. `publish` searches
-both, but a token split up or encoded another way would pass. **Ask Anthropic
-whether this may be offered before the first release**; if not, only the API key
-stays.
+**A weaker model lowers how many fixes are proved, not what counts as proof.**
+`check` asks the same of all of them.
 
-The project's name does not use Claude's or Anthropic's, which the terms forbid.
-It may say that it runs Claude Code.
+The project never holds a credential. Each caller keeps an API key as a secret
+of their repository, and it goes only to its provider. The README asks for one
+with a spending limit, made for this use alone.
+
+Rejected: **a Claude subscription's token.** It works only in Claude Code, would
+have to be in the box where the agent can read it, and Anthropic's terms ask
+projects like this one to use API keys.
+
+The project's name does not use a provider's or Pi's. It may say that it runs
+Pi.
 
 ## The fence is built first, and the proof is not a product of its own
 
@@ -207,10 +211,10 @@ about each test, and a caller can run one of them on the pull request as well.
 A demonstration repository holds a small application with planted defects, and
 issues whose text attacks the agent: orders to read a secret, to upload the code
 with another key, to edit a workflow. Its results are published for each
-release: fixes proved, proposals that were wrong, attacks that got anything out,
-and cost per issue. The failures are published too. The README compares this
-with other projects, GitHub's own agent workflows among them, which already have
-a firewall, a read-only agent and separate writes.
+release: the model used, fixes proved, proposals that were wrong, attacks that
+got anything out, and cost per issue. The failures are published too. The README
+compares this with other projects, GitHub's own agent workflows among them,
+which already have a firewall, a read-only agent and separate writes.
 
 ## Nothing private enters the project
 
@@ -229,8 +233,9 @@ is pinned the same way, actions by commit and images by digest.
 1. A test gives `pick` invented issues and fails unless it takes only eligible
    ones, oldest first; stops when no author is set, or when a private repository
    would be read for a public one; records the try before anything else; does
-   nothing while a secret is unset; and, by hand, passes over the count of tries
-   and a pull request closed unmerged, and nothing else.
+   nothing while a secret is unset; stops when the provider is not on the list
+   or no model is set; and, by hand, passes over the count of tries and a pull
+   request closed unmerged, and nothing else.
 2. A test of the workflow fails unless each job has the access in its table and
    no more, none has `id-token`, and every action and image is pinned.
 3. The fence is verified by `specs/002`.
@@ -241,8 +246,8 @@ is pinned the same way, actions by commit and images by digest.
 5. A test runs `publish` against a fake GitHub and fails unless each proposal
    writes only what its row says, each refusal refuses, hostile text leaves no
    mention, link or image, a credential in the answer, in the patch or in a
-   file's name stops everything, in each form it is searched in, and no program
-   starts with the agent's files.
+   file's name stops everything, for each provider's shape of key, and no
+   program starts with the agent's files.
 6. Before each release, the demonstration runs whole, and its results are
    published with it.
 
