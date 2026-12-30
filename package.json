@@ -1,0 +1,37 @@
+{
+  "name": "bugfix-agent",
+  "version": "0.0.0",
+  "private": true,
+  "description": "An AI agent that investigates production errors and proposes fixes, each backed by a test that fails without the fix and passes with it.",
+  "homepage": "https://github.com/pedronastasi/bugfix-agent#readme",
+  "bugs": {
+    "url": "https://github.com/pedronastasi/bugfix-agent/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/pedronastasi/bugfix-agent.git"
+  },
+  "license": "MIT",
+  "author": "Pedro Nastasi",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "packageManager": "pnpm@12.31.0",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^26.0.0",
+    "eslint": "^10.11.0",
+    "prettier": "^3.10.2",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.70.1",
+    "vitest": "^5.0.2"
+  }
+}

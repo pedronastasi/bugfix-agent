@@ -1,0 +1,21 @@
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Build, dependencies and tests
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+*.log
+.eslintcache
+
+# Editors and OS
+.DS_Store
+.idea/
+.vscode/
+.claude/settings.local.json
+
+# Worktrees the sdlc skills create
+.claude/worktrees/
