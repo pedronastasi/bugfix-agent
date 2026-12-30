@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.0 (2026-12-30)
+
+## What's Changed
+* feat: run Pi in the fence, with the provider and model the caller sets (spec 002) by @pedronastasi in https://github.com/pedronastasi/bugfix-agent/pull/8
+
+
+**Full Changelog**: https://github.com/pedronastasi/bugfix-agent/compare/v0.1.0...v0.2.0
+
 ## 0.1.0 (2026-12-30)
 
 ## What's Changed
