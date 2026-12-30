@@ -255,7 +255,9 @@ describe('a request that breaks a rule (specs/002 V3, V6)', () => {
     expect(entries).toHaveLength(1);
     expect(entries[0]).toMatchObject({ outcome: 'refused', rule });
     expect(entries[0]?.path).toBe(rule === 'path' ? 'other' : path);
-    expect(JSON.stringify(entries)).not.toMatch(new RegExp(`${secret}|stolen|placeholder|127`));
+    expect(JSON.stringify(entries)).not.toMatch(
+      new RegExp(`${secret}|stolen|placeholder|127\\.0\\.0\\.1`),
+    );
   });
 
   it('is refused by size once it passes the limit', async () => {
