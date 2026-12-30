@@ -1,0 +1,16 @@
+# Changelog
+
+## 0.1.0 (2026-12-30)
+
+## What's Changed
+* chore: adopt the shared development standard by @pedronastasi in https://github.com/pedronastasi/bugfix-agent/pull/1
+* chore: start releases at 0.1.0 by @pedronastasi in https://github.com/pedronastasi/bugfix-agent/pull/4
+* docs: specify the fence that passes on only calls to the model (spec 002) by @pedronastasi in https://github.com/pedronastasi/bugfix-agent/pull/2
+* ci: start a DeepSeek review when someone replies to one by @pedronastasi in https://github.com/pedronastasi/bugfix-agent/pull/6
+* feat: run a command in a box that reaches only the model (spec 002) by @pedronastasi in https://github.com/pedronastasi/bugfix-agent/pull/5
+* docs: run the agent on Pi, with the model the caller chooses by @pedronastasi in https://github.com/pedronastasi/bugfix-agent/pull/7
+
+## New Contributors
+* @pedronastasi made their first contribution in https://github.com/pedronastasi/bugfix-agent/pull/1
+
+**Full Changelog**: https://github.com/pedronastasi/bugfix-agent/commits/v0.1.0
