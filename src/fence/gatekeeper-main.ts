@@ -1,6 +1,7 @@
-// Runs in the gatekeeper's container. The address below is the only one it connects to.
+// Runs in the gatekeeper's container.
 import { chmodSync } from 'node:fs';
-import { createGatekeeper, type Credential } from './gatekeeper.ts';
+import { createGatekeeper } from './gatekeeper.ts';
+import { chosen } from './providers.ts';
 
 const need = (name: string): string => {
   const value = process.env[name];
@@ -8,22 +9,18 @@ const need = (name: string): string => {
   return value;
 };
 
-const kind = need('FENCE_CREDENTIAL_KIND');
-if (kind !== 'api-key' && kind !== 'subscription') throw new Error('unknown kind of credential');
+const model = need('FENCE_MODEL');
+const provider = chosen(need('FENCE_PROVIDER'), model);
 const limit = Number(need('FENCE_LIMIT'));
 if (!Number.isInteger(limit) || limit < 1) throw new Error('FENCE_LIMIT is not a whole number');
 
-const credential: Credential = {
-  kind,
-  inBox: need('FENCE_IN_BOX'),
-  real: need('FENCE_REAL'),
-};
 const socket = need('FENCE_SOCKET');
 createGatekeeper({
-  credential,
+  provider,
+  model,
+  key: { inBox: need('FENCE_IN_BOX'), real: need('FENCE_REAL') },
   limit,
   checkSecret: need('FENCE_CHECK_SECRET'),
-  upstream: { protocol: 'https:', host: 'api.anthropic.com', port: 443 },
   log: entry => process.stdout.write(`${JSON.stringify(entry)}\n`),
 }).listen(socket, () => {
   chmodSync(socket, 0o666);

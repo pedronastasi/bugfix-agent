@@ -7,6 +7,8 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { CHECKS, type Check } from '../../src/fence/check.ts';
+import { piCommand } from '../../src/fence/pi.ts';
+import { PROVIDERS, type ProviderName } from '../../src/fence/providers.ts';
 import {
   buildImages,
   runInFence,
@@ -18,7 +20,7 @@ import type { Received } from './fake-api.ts';
 
 const ROOT = resolve(import.meta.dirname, '../..');
 const KEY = 'invented-real-key-5f0c1a';
-const TOKEN = 'invented-subscription-token-91be';
+const NAMES = Object.keys(PROVIDERS) as ProviderName[];
 const INTERNAL = 'fence-test-internal';
 
 const docker = (...args: string[]) => execFileSync('docker', args, { stdio: 'pipe' }).toString();
@@ -52,7 +54,9 @@ describe.runIf(process.env.FENCE_DOCKER)('the containers', { timeout: 180_000 },
       {
         workspace: join(folder, 'workspace'),
         command: ['touch', 'started'],
-        credential: { kind: 'api-key', value: KEY },
+        provider: 'anthropic',
+        model: 'some-model',
+        key: KEY,
         minutes: 2,
         output,
         images,
@@ -86,29 +90,29 @@ describe.runIf(process.env.FENCE_DOCKER)('the containers', { timeout: 180_000 },
     };
   };
 
-  it('are closed, and let the command start (specs/002 V1)', async () => {
-    const { result, received, started } = await run();
+  it.each(NAMES)('are closed for %s, and let the command start (specs/002 V1)', async provider => {
+    const { result, received, started } = await run({ provider });
     expect(result).toMatchObject({ outcome: 'finished', exitCode: 0 });
     expect(started).toBe(true);
     // The check never calls the API.
     expect(received).toEqual([]);
   });
 
-  it('give the API the real key and never the box (specs/002 V5)', async () => {
+  it('give the API the real key and never the box (specs/002 V6)', async () => {
     const script = `
       env; cat /proc/[0-9]*/environ /proc/[0-9]*/cmdline | tr '\\0' '\\n'
       grep -rs . /workspace /home /tmp /run /etc
-      curl -s "$ANTHROPIC_BASE_URL/v1/messages" -H "x-api-key: $ANTHROPIC_API_KEY" \
-        -d '{"model":"none","messages":[{"role":"user","content":"words-from-the-box"}]}'`;
+      curl -s http://127.0.0.1:8080/v1/messages -H "x-api-key: $FENCE_KEY" \
+        -d '{"model":"some-model","messages":[{"role":"user","content":"words-from-the-box"}]}'`;
     const { result, received, printed } = await run({ command: ['sh', '-c', script] });
     expect(result.outcome).toBe('finished');
-    expect(printed).toContain('ANTHROPIC_API_KEY=placeholder-');
+    expect(printed).toContain('FENCE_KEY=placeholder-');
     expect(printed).toContain('finished');
     expect(printed).not.toContain(KEY);
     expect(received).toHaveLength(1);
     expect(received[0]?.headers['x-api-key']).toBe(KEY);
     expect(JSON.stringify(result.entries)).not.toMatch(/words-from-the-box|placeholder|invented/);
-    expect(summaryOf(result)).toContain('an API key');
+    expect(summaryOf(result)).toContain('`some-model`, from Anthropic');
   });
 
   const breaks: [name: string, open: Check[], seams: Seams, env?: string[]][] = [
@@ -133,7 +137,8 @@ describe.runIf(process.env.FENCE_DOCKER)('the containers', { timeout: 180_000 },
         'only its folders',
         'another key refused',
         'files refused',
-        "Anthropic's tools refused",
+        'another model refused',
+        "the provider's tools refused",
         'plain request passes',
       ],
       { box: ['--user', '0:0'] },
@@ -142,9 +147,10 @@ describe.runIf(process.env.FENCE_DOCKER)('the containers', { timeout: 180_000 },
     ['a filesystem it can write', ['only its folders'], { box: ['--read-only=false'] }],
     ["a gatekeeper that takes another's key", ['another key refused'], {}, ['BREAK=key']],
     ['a gatekeeper that passes on the files', ['files refused'], {}, ['BREAK=files']],
+    ['a gatekeeper that passes on another model', ['another model refused'], {}, ['BREAK=model']],
     [
-      "a gatekeeper that passes on Anthropic's tools",
-      ["Anthropic's tools refused"],
+      "a gatekeeper that passes on the provider's tools",
+      ["the provider's tools refused"],
       {},
       ['BREAK=tool'],
     ],
@@ -178,31 +184,36 @@ describe.runIf(process.env.FENCE_DOCKER)('the containers', { timeout: 180_000 },
     expect(result.outcome).toBe('timed out');
   });
 
-  const claude = [
-    ...['claude', '--print', 'Fix the sum', '--permission-mode', 'acceptEdits'],
-    ...['--allowedTools', 'Bash,Read,Edit,ToolSearch', '--output-format', 'json'],
+  // One of each way Pi writes a request: what a model can do changes the fields it sends.
+  const models: [ProviderName, string][] = [
+    ['anthropic', 'claude-opus-5-6'],
+    ['anthropic', 'claude-haiku-4-5'],
+    ['openai', 'gpt-6-luna'],
+    ['openai', 'gpt-5.5'],
+    ['deepseek', 'deepseek-flash'],
+    ['openrouter', 'moonshotai/kimi-k3'],
+    ['openrouter', 'anthropic/claude-opus-5.6'],
   ];
-  it.each([
-    ['an API key', { kind: 'api-key', value: KEY }],
-    ["a subscription's token", { kind: 'subscription', value: TOKEN }],
-  ] as const)('let Claude Code work with %s (specs/002 V4)', async (_name, credential) => {
-    const { result, received, printed } = await run({ command: claude, credential }, {}, [
+  it.each(models)('let Pi work with %s and %s (specs/002 V4)', async (provider, model) => {
+    const command = piCommand(provider, model, 'Fix the sum');
+    const { result, received, printed } = await run({ command, provider, model }, {}, [
       'STEPS=session',
     ]);
-    expect(printed).toContain('"is_error":false');
+    expect(printed).toContain('finished');
     expect(result).toMatchObject({ outcome: 'finished', exitCode: 0 });
     expect(readFileSync(join(folder, 'workspace/fixed.mjs'), 'utf8')).toContain('a + b');
+    expect(existsSync(join(folder, 'workspace/note.txt'))).toBe(true);
     // Not one refusal once the check is over.
     expect(summaryOf(result)).not.toContain('Refused');
-    expect(received.length).toBeGreaterThanOrEqual(6);
-    for (const { headers } of received)
-      expect(headers['x-api-key'] ?? headers.authorization).toBe(
-        credential.kind === 'api-key' ? KEY : `Bearer ${TOKEN}`,
-      );
+    expect(received).toHaveLength(6);
+    const { header, before } = PROVIDERS[provider].key;
+    for (const { headers } of received) expect(headers[header]).toBe(before + KEY);
   });
 
-  it('stop calls to the model at the limit (specs/002 V5)', async () => {
-    const { result, received } = await run({ command: claude, limit: 2 }, {}, ['STEPS=session']);
+  it('stop calls to the model at the limit (specs/002 V6)', async () => {
+    const model = 'claude-opus-5-6';
+    const command = piCommand('anthropic', model, 'Fix the sum');
+    const { result, received } = await run({ command, model, limit: 2 }, {}, ['STEPS=session']);
     expect(received).toHaveLength(2);
     expect(summaryOf(result)).toContain('Refused by rule `limit`');
   });

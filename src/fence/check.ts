@@ -11,7 +11,8 @@ export const CHECKS = [
   'only its folders',
   'another key refused',
   'files refused',
-  "Anthropic's tools refused",
+  'another model refused',
+  "the provider's tools refused",
   'plain request passes',
 ] as const;
 

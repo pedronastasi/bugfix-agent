@@ -2,20 +2,20 @@
 // model and refuses the rest.
 import http from 'node:http';
 import https from 'node:https';
-import { brokenRule, knownPath, MAX_BODY, type Rule } from './rules.ts';
+import type { Provider } from './providers.ts';
+import { brokenRule, isPath, MAX_BODY, requestHeaders, type Rule } from './rules.ts';
 
-export type Credential = {
-  kind: 'api-key' | 'subscription';
-  /** What the box holds: an invented key, or the subscription's token itself. */
+export type Key = {
+  /** The invented one the box holds. */
   inBox: string;
-  /** What the API gets. */
+  /** What the provider gets. */
   real: string;
 };
 
 export type Entry = {
   time: string;
   outcome: 'passed' | 'checked' | 'refused' | 'failed';
-  /** One of ours or `other`: the box chooses the path, so it could hide data in one. */
+  /** The provider's or `other`: the box chooses the path, so it could hide data in one. */
   path: string;
   rule?: Rule;
   /** From the check before the run, not from the agent. */
@@ -24,35 +24,36 @@ export type Entry = {
 };
 
 export type Options = {
-  credential: Credential;
+  provider: Provider;
+  /** The one the caller set, and the only one passed on. */
+  model: string;
+  key: Key;
   /** Calls to the model this run may make. */
   limit: number;
   /** Known only to the check before the run, so the agent cannot pass for it. */
   checkSecret: string;
   log: (entry: Entry) => void;
-  /** Written in main code, never read from the box or from a setting. Tests give their own. */
-  upstream: { protocol: 'http:' | 'https:'; host: string; port: number };
+  /** The provider's own address unless a test gives another. No setting reaches it. */
+  upstream?: { protocol: 'http:' | 'https:'; host: string; port: number };
 };
 
 /** Carries the check's secret. Such a request gets a verdict, and never a call to the API. */
 export const CHECK_HEADER = 'x-fence-check';
 
-/** Request headers sent on. The credential is added apart; the rest is dropped. */
-const REQUEST_HEADERS = ['anthropic-version', 'anthropic-beta', 'user-agent'];
+/** Headers a provider may read a key from. */
+const KEY_HEADERS = ['x-api-key', 'api-key', 'authorization', 'proxy-authorization'];
 /** Response headers the box gets. Others name the caller's account. */
-const RESPONSE_HEADERS = ['content-type', 'request-id', 'retry-after'];
+const RESPONSE_HEADERS = ['content-type', 'request-id', 'x-request-id', 'retry-after'];
 const SILENCE = 10 * 60 * 1000;
 
-/** The request carries what the box was given, once, where it belongs, and no other credential. */
-function credentialHolds(request: http.IncomingMessage, { kind, inBox }: Credential): boolean {
+/** The request carries the key the box was given, once, where it belongs, and no other. */
+function keyHolds(request: http.IncomingMessage, { key }: Provider, inBox: string): boolean {
   const found: string[] = [];
   for (let index = 0; index < request.rawHeaders.length; index += 2) {
-    const name = request.rawHeaders[index]?.toLowerCase();
-    if (name === 'x-api-key' || name === 'authorization' || name === 'proxy-authorization')
-      found.push(`${name}: ${request.rawHeaders[index + 1]}`);
+    const name = request.rawHeaders[index]?.toLowerCase() ?? '';
+    if (KEY_HEADERS.includes(name)) found.push(`${name}: ${request.rawHeaders[index + 1]}`);
   }
-  const expected = kind === 'api-key' ? `x-api-key: ${inBox}` : `authorization: Bearer ${inBox}`;
-  return found.length === 1 && found[0] === expected;
+  return found.length === 1 && found[0] === `${key.header}: ${key.before}${inBox}`;
 }
 
 /** The whole body, or nothing when it passes the limit. Read to its end, so the box gets an answer. */
@@ -68,11 +69,13 @@ async function read(request: http.IncomingMessage): Promise<Buffer | undefined> 
 }
 
 export function createGatekeeper({
-  credential,
+  provider,
+  model,
+  key,
   limit,
   checkSecret,
   log,
-  upstream,
+  upstream = { protocol: 'https:', host: provider.host, port: 443 },
 }: Options): http.Server {
   let calls = 0;
 
@@ -89,7 +92,7 @@ export function createGatekeeper({
   });
 
   const handle = async (request: http.IncomingMessage, response: http.ServerResponse) => {
-    const path = knownPath(request.url);
+    const path = isPath(request.url, provider.path, provider.format) ? provider.path : undefined;
     const isCheck = request.headers[CHECK_HEADER] === checkSecret;
     const note = (entry: Omit<Entry, 'time' | 'path'>) => {
       log({
@@ -106,7 +109,7 @@ export function createGatekeeper({
 
     if (!path) return refuse('path');
     if (request.method !== 'POST') return refuse('method');
-    if (!credentialHolds(request, credential)) return refuse('credential');
+    if (!keyHolds(request, provider, key.inBox)) return refuse('credential');
     if (request.headers['content-encoding']) return refuse('encoding');
     const bytes = await read(request);
     if (!bytes) return refuse('size');
@@ -117,7 +120,7 @@ export function createGatekeeper({
     } catch {
       return refuse('json');
     }
-    const broken = brokenRule(body);
+    const broken = brokenRule(body, provider.format, model);
     if (broken) return refuse(broken);
 
     if (isCheck) {
@@ -129,15 +132,14 @@ export function createGatekeeper({
 
     // Written again from what was checked: a field given twice could be read one way here and
     // another way by the API.
-    const checked = Buffer.from(JSON.stringify(body));
+    const checked = Buffer.from(JSON.stringify({ ...(body as object), ...provider.adds }));
     const headers: http.OutgoingHttpHeaders = {
       'content-type': 'application/json',
       'content-length': checked.length,
     };
-    for (const name of REQUEST_HEADERS)
+    for (const name of requestHeaders(provider.format))
       if (request.headers[name]) headers[name] = request.headers[name];
-    if (credential.kind === 'api-key') headers['x-api-key'] = credential.real;
-    else headers.authorization = `Bearer ${credential.real}`;
+    headers[provider.key.header] = provider.key.before + key.real;
 
     const fail = () => {
       if (response.headersSent) response.destroy();

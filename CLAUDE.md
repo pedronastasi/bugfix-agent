@@ -4,17 +4,19 @@
 
 A GitHub Actions workflow that takes an issue holding a production error, looks
 for its cause with an AI agent, and proposes a fix with a test that failed
-without it. The design is `specs/001`; nothing is built yet. This repository is
+without it. The design is `specs/001`. Only the fence is
+built, the closed box the agent (Pi, ADR-0001) runs in: `src/fence/`, `specs/002`. This repository is
 public and holds invented examples only.
 
 ## Commands
 
-| Command             | Purpose                         |
-| ------------------- | ------------------------------- |
-| `pnpm typecheck`    | `tsc --noEmit`                  |
-| `pnpm lint`         | ESLint, with type-aware rules   |
-| `pnpm format:check` | Prettier; `pnpm format` applies |
-| `pnpm test`         | Vitest                          |
+| Command             | Purpose                              |
+| ------------------- | ------------------------------------ |
+| `pnpm typecheck`    | `tsc --noEmit`                       |
+| `pnpm lint`         | ESLint, with type-aware rules        |
+| `pnpm format:check` | Prettier; `pnpm format` applies      |
+| `pnpm test`         | Vitest                               |
+| `pnpm test:fence`   | The fence's containers; needs Docker |
 
 ## Conventions
 
@@ -42,5 +44,5 @@ means the repository does not have that thing.
 | Worktrees         | `.claude/worktrees/`                                                                                  |
 | Merge style       | merge commits                                                                                         |
 | Example spec      | `specs/001-an-agent-proposes-fixes-it-can-prove.md`                                                   |
-| Example ADR       | none yet                                                                                              |
+| Example ADR       | `docs/adr/0001-pi-runs-the-agent-so-any-model-can.md`                                                 |
 | Example PR        | none yet                                                                                              |

@@ -26,8 +26,8 @@ jobs:
 
   # Checks only this repository has go here as extra jobs.
 
-  # specs/002 § Verification: the real containers, Claude Code included, with a
-  # fake API. No credential is used.
+  # specs/002 § Verification: the real containers, Pi included, with a fake
+  # API in each provider's format. No credential is used.
   fence:
     runs-on: ubuntu-latest
     timeout-minutes: 20

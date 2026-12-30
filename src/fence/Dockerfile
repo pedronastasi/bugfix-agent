@@ -5,6 +5,6 @@ COPY *.ts /fence/
 # The full image, for the git and the compilers a project's tests may need.
 FROM node:24-bookworm@sha256:94e2ee3f505eff24c7ce2b866a6df9285f9652c42c9beefd1070ec3effc13e1f AS box
 # A new version may send what the lists in rules.ts refuse: run the fence's tests on it.
-RUN npm install --global @anthropic-ai/claude-code@2.1.358
+RUN npm install --global @earendil-works/pi-coding-agent@1.12.0
 COPY *.ts /fence/
 WORKDIR /workspace
