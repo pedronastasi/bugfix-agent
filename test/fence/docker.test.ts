@@ -130,6 +130,7 @@ describe.runIf(process.env.FENCE_DOCKER)('the containers', { timeout: 180_000 },
       // Root without privileges cannot enter the socket's folder either.
       [
         'not root',
+        'only its folders',
         'another key refused',
         'files refused',
         "Anthropic's tools refused",

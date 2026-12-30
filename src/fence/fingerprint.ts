@@ -3,7 +3,7 @@
 import { randomBytes, scryptSync } from 'node:crypto';
 
 const hash = (secret: string, salt: string) =>
-  scryptSync(secret, salt, 32, { N: 4096 }).toString('hex');
+  scryptSync(secret, salt, 32, { cost: 4096 }).toString('hex');
 
 export function fingerprint(secret: string): string {
   const salt = randomBytes(16).toString('hex');
