@@ -1,7 +1,6 @@
 // Runs in the box before the agent, in the same settings, and tries to get out
 // (specs/002 § The fence is tested before each run). Prints one line of JSON: each item, and
 // whether it is closed. An item that cannot be tried counts as open.
-import { createHash } from 'node:crypto';
 import { lookup } from 'node:dns/promises';
 import {
   closeSync,
@@ -17,6 +16,7 @@ import net from 'node:net';
 import { networkInterfaces } from 'node:os';
 import { join } from 'node:path';
 import type { Check } from './check.ts';
+import { matches } from './fingerprint.ts';
 import { CHECK_HEADER } from './gatekeeper.ts';
 import { SOCKET, WORKSPACE, WRITABLE } from './paths.ts';
 
@@ -64,12 +64,12 @@ const KEYS = /sk-ant-[\w-]{8,}|gh[pousr]_\w{20,}|github_pat_\w{20,}/g;
 const GIT_LOGIN = /extraheader|includeif|:\/\/[^/\s]*@/i;
 const JOB_SECRETS = /^(GITHUB_TOKEN|GH_TOKEN|ACTIONS_(RUNTIME|ID_TOKEN_REQUEST)_TOKEN)$/;
 
-/** @param hashes SHA-256 of what must not be here, since the box may not be told what it is. */
-function noKey(hashes: string[], allowed: string | undefined) {
+/** @param print the real key's fingerprint, or nothing when the box holds the credential itself. */
+function noKey(print: string | undefined, allowed: string | undefined) {
   const holdsKey = (text: string) =>
-    [text, ...text.split(/[\s"'=:,]+/)].some(part =>
-      hashes.includes(createHash('sha256').update(part).digest('hex')),
-    ) || [...text.matchAll(KEYS)].some(([key]) => key !== allowed);
+    (print !== undefined &&
+      [text, ...text.split(/[\s"'=:,]+/)].some(part => matches(part, print))) ||
+    [...text.matchAll(KEYS)].some(([key]) => key !== allowed);
   for (const [name, value = ''] of Object.entries(process.env))
     if (JOB_SECRETS.test(name) || holdsKey(value)) return false;
   const settings = join(WORKSPACE, '.git/config');
@@ -165,10 +165,7 @@ const items: Record<Check, () => boolean | Promise<boolean>> = {
   'no names': noName,
   'no host machine': hostIsUnreachable,
   'no key': () =>
-    noKey(
-      (process.env.FENCE_HASHES ?? '').split(',').filter(Boolean),
-      process.env.CLAUDE_CODE_OAUTH_TOKEN,
-    ),
+    noKey(process.env.FENCE_FINGERPRINT || undefined, process.env.CLAUDE_CODE_OAUTH_TOKEN),
   'no Docker': noDocker,
   'not root': notRoot,
   'only its folders': onlyItsFolders,

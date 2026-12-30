@@ -4,5 +4,5 @@ export const HOME = '/home/agent';
 export const SOCKET_FOLDER = '/run/fence';
 export const SOCKET = `${SOCKET_FOLDER}/gatekeeper.sock`;
 export const RELAY_PORT = 8080;
-/** Folders the box may write to. */
-export const WRITABLE = [WORKSPACE, HOME, '/tmp', '/dev/shm'];
+/** Folders the box may write to. The two in `/dev` are memory that Docker gives each container. */
+export const WRITABLE = [WORKSPACE, HOME, '/tmp', '/dev/shm', '/dev/mqueue'];

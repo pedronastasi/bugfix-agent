@@ -116,10 +116,7 @@ describe('a request that holds (specs/002 V3, V5)', () => {
 
   it('is written again, so a field given twice reaches the API once', async () => {
     await start();
-    const twice = JSON.stringify(plain).replace(
-      '{',
-      '{"tools":[{"type":"web_fetch_1"}],"tools":[],',
-    );
+    const twice = `{"tools":[{"type":"web_fetch_1"}],"tools":[],${JSON.stringify(plain).slice(1)}`;
     expect((await send({ body: twice })).status).toBe(200);
     expect(received[0]?.body).not.toContain('web_fetch');
   });

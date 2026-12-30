@@ -1,10 +1,11 @@
 // Starts the two containers of specs/002, tests the fence, and only then runs the command.
 import { spawn } from 'node:child_process';
-import { createHash, randomBytes } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import { chmodSync, closeSync, existsSync, mkdtempSync, openSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openItems, type Check } from './check.ts';
+import { fingerprint } from './fingerprint.ts';
 import type { Credential, Entry } from './gatekeeper.ts';
 import { HOME, RELAY_PORT, SOCKET, SOCKET_FOLDER, WORKSPACE } from './paths.ts';
 
@@ -152,15 +153,11 @@ export async function runInFence(options: RunOptions, seams: Seams = {}): Promis
         .filter(line => line.startsWith('{'))
         .map(line => JSON.parse(line) as Entry);
 
-    // What must not be in the box is told to it only as a hash.
-    const hashes =
-      credential.kind === 'api-key'
-        ? createHash('sha256').update(credential.value).digest('hex')
-        : '';
+    const print = credential.kind === 'api-key' ? fingerprint(credential.value) : '';
     const check = await docker(
       box(
         `fence-check-${id}`,
-        ['--env', `FENCE_HASHES=${hashes}`],
+        ['--env', `FENCE_FINGERPRINT=${print}`],
         seams.checkCommand ?? ['node', '/fence/check-main.ts'],
       ),
       { env, seconds: seams.checkSeconds ?? CHECK_SECONDS },

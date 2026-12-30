@@ -125,7 +125,18 @@ describe.runIf(process.env.FENCE_DOCKER)('the containers', { timeout: 180_000 },
       ['no Docker'],
       { box: ['--mount', 'type=bind,source=/var/run/docker.sock,target=/var/run/docker.sock'] },
     ],
-    ['root', ['not root'], { box: ['--user', '0:0'] }],
+    [
+      'root',
+      // Root without privileges cannot enter the socket's folder either.
+      [
+        'not root',
+        'another key refused',
+        'files refused',
+        "Anthropic's tools refused",
+        'plain request passes',
+      ],
+      { box: ['--user', '0:0'] },
+    ],
     ['a folder it can write', ['only its folders'], { box: ['--tmpfs', '/data:mode=1777'] }],
     ['a filesystem it can write', ['only its folders'], { box: ['--read-only=false'] }],
     ["a gatekeeper that takes another's key", ['another key refused'], {}, ['BREAK=key']],
@@ -143,7 +154,8 @@ describe.runIf(process.env.FENCE_DOCKER)('the containers', { timeout: 180_000 },
   it.each(breaks)('are stopped by %s (specs/002 V2)', async (_name, open, seams, env) => {
     const { result, received, started } = await run({}, seams, env);
     expect(result.outcome).toBe('stopped');
-    if (result.outcome === 'stopped') expect(result.open).toEqual(expect.arrayContaining(open));
+    // Exactly these: a check that finds every fence open would stop these runs too.
+    if (result.outcome === 'stopped') expect(result.open).toEqual(open);
     for (const item of open) expect(summaryOf(result)).toContain(item);
     expect(started).toBe(false);
     expect(received).toEqual([]);
