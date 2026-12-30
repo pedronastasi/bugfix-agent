@@ -148,8 +148,9 @@ anything the agent made stops the whole publication. The caller's own key was
 never in the box, so that search is for a key left in the code.
 
 It never merges or approves, and no setting makes it. The caller must have a
-ruleset that asks for a review on the default branch, and the caller's own CI
-does not run the change until a person has read it. `specs/004` defines it all.
+ruleset that asks for a review on the default branch. The caller's workflows
+that start on `push` and `pull_request` wait until a person has read the change;
+`specs/004` says which others it cannot hold, and defines all of this.
 
 ## The caller chooses the model, and brings the key
 
