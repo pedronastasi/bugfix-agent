@@ -141,27 +141,15 @@ the pull request says so first.
 
 It takes the agent's answer in a fixed format and the change as a patch, made
 without running Git inside the agent's copy. It never runs any of it. It refuses
-the change, and comments that it did, when:
-
-- it touches `.github/`, instructions for agents, a package manifest, a
-  lockfile, a package manager's settings, or a path the caller lists;
-- it adds a link or a binary file, or passes ten files or 400 lines;
-- `check` did not prove it;
-- the default branch no longer takes it;
-- the repository is public and the caller did not allow that.
-
-The agent's words are masked with the caller's patterns, cut at 4,000 characters
-and shown as text: no mention, link or image, since viewing an image sends its
-address to another server. **Everything the agent made is searched for
-credentials**: its words, the whole patch, the names of the files in it, and the
-title and branch made from them. The search looks for the shapes of known keys,
-those of every provider on the list among them. The caller's own key was never
-in the box, so this is for a key left in the code. A match stops the whole
-publication: no pull request and no quoted text, only a comment that says why.
+a change that touches what acts without being read, that a reviewer could not
+see whole, that `check` did not prove or that nobody would have to review, and
+comments that it did. The agent's words are shown as text, and a credential in
+anything the agent made stops the whole publication. The caller's own key was
+never in the box, so that search is for a key left in the code.
 
 It never merges or approves, and no setting makes it. The caller must have a
-ruleset that asks for a review on the default branch. `publish` reads the rules
-first and opens no pull request where none does.
+ruleset that asks for a review on the default branch, and the caller's own CI
+does not run the change until a person has read it. `specs/004` defines it all.
 
 ## The caller chooses the model, and brings the key
 
@@ -235,11 +223,7 @@ is pinned the same way, actions by commit and images by digest.
    no more, none has `id-token`, and every action and image is pinned.
 3. The fence is verified by `specs/002`.
 4. The proof is verified by `specs/003`.
-5. A test runs `publish` against a fake GitHub and fails unless each proposal
-   writes only what its row says, each refusal refuses, hostile text leaves no
-   mention, link or image, a credential in the answer, in the patch or in a
-   file's name stops everything, for each provider's shape of key, and no
-   program starts with the agent's files.
+5. What is published is verified by `specs/004`.
 6. Before each release, the demonstration runs whole, and its results are
    published with it.
 
