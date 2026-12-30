@@ -7,7 +7,13 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildImage } from '../../src/check/docker.ts';
 import { PROBES, type Probe } from '../../src/check/probe.ts';
-import { prove, type ProveOptions, type Reason, type Seams } from '../../src/check/prove.ts';
+import {
+  prove,
+  type ProveOptions,
+  type Reason,
+  type Seams,
+  type Step,
+} from '../../src/check/prove.ts';
 import { makePatch, write, type Files } from './project.ts';
 
 const test = (name: string, body: string) =>
@@ -62,7 +68,7 @@ describe.runIf(process.env.CHECK_DOCKER)('the containers', { timeout: 180_000 },
     const proof = await run(BASE, { ...FIX, ...SHOWS });
     expect(proof).toMatchObject({
       proved: true,
-      failure: { step: 'only the tests', code: 1 },
+      failure: { code: 1 },
       editedTests: [],
       deletedTests: [],
     });
@@ -111,6 +117,7 @@ describe.runIf(process.env.CHECK_DOCKER)('the containers', { timeout: 180_000 },
   const refused: [
     name: string,
     reason: Reason,
+    step: Step,
     base: Files,
     change: Record<string, string | null>,
     options?: Partial<ProveOptions>,
@@ -118,26 +125,30 @@ describe.runIf(process.env.CHECK_DOCKER)('the containers', { timeout: 180_000 },
     [
       'whose tests pass without the fix',
       'the tests pass without the fix',
+      'only the tests',
       BASE,
       { ...FIX, 'test/sum.test.mjs': test('shows nothing', 'assert.equal(add(3, 0), 3);') },
     ],
     [
       'whose tests fail with the fix',
       'the tests fail with the fix',
+      'the whole change',
       BASE,
       { 'src/sum.mjs': 'export const add = (a, b) => a * b;\n', ...SHOWS },
     ],
-    ['with no test', 'the change has no test', BASE, FIX],
-    ['with only tests', 'the change has only tests', BASE, SHOWS],
+    ['with no test', 'the change has no test', 'reading the change', BASE, FIX],
+    ['with only tests', 'the change has only tests', 'reading the change', BASE, SHOWS],
     [
       'to a suite that already failed',
       'the tests already failed',
+      'as it is',
       { ...BASE, 'test/broken.test.mjs': test('is broken', 'assert.fail();') },
       { ...FIX, ...SHOWS },
     ],
     [
       'to a project that does not install',
       'the installation failed',
+      'the installation',
       BASE,
       { ...FIX, ...SHOWS },
       { install: 'exit 1' },
@@ -145,8 +156,8 @@ describe.runIf(process.env.CHECK_DOCKER)('the containers', { timeout: 180_000 },
   ];
   it.concurrent.each(refused)(
     'refuse a change %s (specs/003 V1)',
-    async (_name, reason, base, change, options) => {
-      expect(await run(base, change, options)).toMatchObject({ proved: false, reason });
+    async (_name, reason, step, base, change, options) => {
+      expect(await run(base, change, options)).toMatchObject({ proved: false, reason, step });
     },
   );
 
@@ -224,7 +235,7 @@ describe.runIf(process.env.CHECK_DOCKER)('the containers', { timeout: 180_000 },
     expect(await run(BASE, change, { minutes })).toMatchObject({
       proved: false,
       reason: 'a run did not finish',
-      failure: { step: 'only the tests' },
+      step: 'only the tests',
     });
   });
 
@@ -233,7 +244,8 @@ describe.runIf(process.env.CHECK_DOCKER)('the containers', { timeout: 180_000 },
     expect(proof).toMatchObject({
       proved: false,
       reason: 'a run did not finish',
-      failure: { step: 'as it is', code: 127 },
+      step: 'as it is',
+      failure: { code: 127 },
     });
   });
 });

@@ -42,7 +42,7 @@ const run = (settings: Record<string, string>) => {
     called: existsSync(join(folder, 'called')),
   };
 };
-const NOTHING = { proved: false, reason: 'the check did not finish' };
+const NOTHING = { proved: false, reason: 'the check did not finish', step: 'the start' };
 
 describe('the program (specs/003 V7)', () => {
   it('proves nothing where Docker does not work', () => {

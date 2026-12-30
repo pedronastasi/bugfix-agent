@@ -93,7 +93,7 @@ starts. So if the job is killed, that is what it says. It holds:
   printed, without control characters. A test that fails because it cannot load,
   a missing import for instance, looks the same from outside as one that shows
   the defect, so a reviewer must see it;
-- the same for any run that ended badly;
+- the same for the run that stopped the proof, if one did;
 - which existing test files the change edits and which it deletes. They do not
   stop the proof, but the pull request says so first (`specs/001`).
 
@@ -109,7 +109,7 @@ Docker, with `pnpm test:check`.
 
 1. A test gives an invented project and changes to it, and fails unless a true
    fix is proved, with the failure of the second run quoted. It fails too if any
-   of these is proved, or refused for another reason: a change whose tests pass
+   of these is proved, or refused for another reason or at another step: a change whose tests pass
    without the fix, one whose tests fail with it, any change to a suite that was
    already failing, and one whose installation fails.
 2. A test fails if the tests' container reaches a host or resolves a name, finds

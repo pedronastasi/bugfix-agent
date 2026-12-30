@@ -42,13 +42,27 @@ export type Reason =
   | 'a run did not finish';
 
 /** How a run ended badly. `printed` is written by the code under test. */
-export type Failure = { step: Step; code: number | null; printed: string };
-type Step = 'install' | 'as it is' | 'only the tests' | 'the whole change';
+export type Failure = { code: number | null; printed: string };
+
+/** How far a change got. The last three are the runs of the tests. */
+export type Step =
+  | 'the start'
+  | 'reading the change'
+  | 'the installation'
+  | 'as it is'
+  | 'only the tests'
+  | 'the whole change';
 
 /** Existing tests the change touches. The names come from the change. */
 type Touched = { editedTests: string[]; deletedTests: string[] };
 
-type NotProved = Touched & { proved: false; reason: Reason; failure?: Failure; open?: string[] };
+type NotProved = Touched & {
+  proved: false;
+  reason: Reason;
+  step: Step;
+  failure?: Failure;
+  open?: string[];
+};
 
 export type Proof = (Touched & { proved: true; failure: Failure }) | NotProved;
 
@@ -56,6 +70,7 @@ export type Proof = (Touched & { proved: true; failure: Failure }) | NotProved;
 export const NOT_FINISHED: NotProved = {
   proved: false,
   reason: 'the check did not finish',
+  step: 'the start',
   editedTests: [],
   deletedTests: [],
 };
@@ -81,6 +96,8 @@ export function sortChange(
   if (tests.length === files.length) return { ...sorted, refused: 'the change has only tests' };
   return sorted;
 }
+
+const failureOf = ({ code, printed }: Ran): Failure => ({ code, printed: quote(printed) });
 
 /** Its failure must not hide an answer: a test can leave a folder nobody can enter. */
 function tidy(folder: string) {
@@ -158,21 +175,21 @@ export async function prove(options: ProveOptions, seams: Seams = {}): Promise<P
     const inspection = readInspection(
       await closed(looked, withPatch, ['node', '/check/patch-main.ts', 'inspect']),
     );
-    if (!inspection.applies) return { ...NOT_FINISHED, reason: `the change ${inspection.why}` };
+    if (!inspection.applies)
+      return {
+        ...NOT_FINISHED,
+        step: 'reading the change',
+        reason: `the change ${inspection.why}`,
+      };
     const { tests, refused, ...touched } = sortChange(inspection.files, testFiles);
-    const no = (reason: Reason, failure?: Failure): Proof => ({
+    const no = (step: Step, reason: Reason, ran?: Ran): Proof => ({
       proved: false,
       reason,
-      ...touched,
-      ...(failure && { failure }),
-    });
-    if (refused) return no(refused);
-
-    const failureOf = (step: Step, { code, printed }: Ran): Failure => ({
       step,
-      code,
-      printed: quote(printed),
+      ...touched,
+      ...(ran && { failure: failureOf(ran) }),
     });
+    if (refused) return no('reading the change', refused);
 
     // The change is not in this container, which has a network.
     const installation = await runContainer(
@@ -180,7 +197,7 @@ export async function prove(options: ProveOptions, seams: Seams = {}): Promise<P
       seconds,
     );
     if (installation.ending !== 'passed')
-      return no('the installation failed', failureOf('install', installation));
+      return no('the installation', 'the installation failed', installation);
 
     /** Runs the tests on a new copy, with the arguments of `apply`, or no change if there are none. */
     const runTests = async (name: string, apply?: string[]): Promise<Ran | 'not applied'> => {
@@ -198,26 +215,25 @@ export async function prove(options: ProveOptions, seams: Seams = {}): Promise<P
     };
 
     const first = await runTests('first');
-    if (first === 'not applied') return no('the change does not apply');
-    if (first.ending === 'not finished')
-      return no('a run did not finish', failureOf('as it is', first));
-    if (first.ending === 'failed')
-      return no('the tests already failed', failureOf('as it is', first));
+    if (first === 'not applied') return no('as it is', 'the change does not apply');
+    if (first.ending === 'not finished') return no('as it is', 'a run did not finish', first);
+    if (first.ending === 'failed') return no('as it is', 'the tests already failed', first);
 
     const second = await runTests('second', [JSON.stringify(tests)]);
-    if (second === 'not applied') return no('the change does not apply');
-    const failure = failureOf('only the tests', second);
-    if (second.ending === 'not finished') return no('a run did not finish', failure);
-    if (second.ending === 'passed') return no('the tests pass without the fix');
+    if (second === 'not applied') return no('only the tests', 'the change does not apply');
+    if (second.ending === 'not finished')
+      return no('only the tests', 'a run did not finish', second);
+    if (second.ending === 'passed')
+      return no('only the tests', 'the tests pass without the fix', second);
 
     const third = await runTests('third', []);
-    if (third === 'not applied') return no('the change does not apply');
+    if (third === 'not applied') return no('the whole change', 'the change does not apply');
     if (third.ending === 'not finished')
-      return no('a run did not finish', failureOf('the whole change', third));
+      return no('the whole change', 'a run did not finish', third);
     if (third.ending === 'failed')
-      return no('the tests fail with the fix', failureOf('the whole change', third));
+      return no('the whole change', 'the tests fail with the fix', third);
 
-    return { proved: true, failure, ...touched };
+    return { proved: true, failure: failureOf(second), ...touched };
   } finally {
     tidy(folder);
   }
