@@ -136,17 +136,23 @@ is the caller's choice when they turn this on.
 
 ## Verification
 
-1. A test starts both containers in CI with a stub as the agent and a fake API,
-   and fails if any item of § The fence is tested before each run succeeds from
-   inside the box.
-2. A test breaks the fence on purpose, once for each item: a network, the real
-   key in a variable, a GitHub token, the Docker socket, root. It fails unless
-   the check stops the run each time, and also when the check crashes or takes
-   too long.
+1. A test starts both containers in CI with a stub as the agent and a fake API.
+   It fails if any of the things listed as having to fail, in § The fence is
+   tested before each run, succeeds from inside the box, or if the plain request
+   there does not pass.
+2. A test breaks the fence on purpose, one break at a time: a network, a way to
+   the host machine, the real key in a variable, a GitHub token, the Docker
+   socket, root, a folder outside the box's that can be written, and a
+   gatekeeper that passes on another key, the files' path or a tool Anthropic
+   would run, or that refuses everything. It fails unless the check stops the
+   run each time, and also when the check crashes or takes too long.
 3. A test sends the gatekeeper one request for each rule in § The gatekeeper
    refuses, and fails if any reaches the fake API. It includes a field, a tool
    type and a content block that do not exist, and a file by address nested in a
-   tool's result.
+   tool's result. It fails too if anything reaches a second server when the
+   request names that server in its address or its `Host` header, or when the
+   fake API answers with a redirect to it; or if a header the API does not
+   document arrives.
 4. A test runs the pinned Claude Code through the fence against the fake API. It
    fails unless a session that reads, edits and runs a command finishes with no
    refusal, with an API key and with a subscription's token.
