@@ -152,7 +152,7 @@ describe.runIf(process.env.CHECK_DOCKER)('the containers', { timeout: 180_000 },
 
   it.concurrent('hold the tests, and keep the runs apart (specs/003 V2)', async () => {
     const body = `
-      const { existsSync, writeFileSync } = await import('node:fs');
+      const { chmodSync, existsSync, mkdirSync, writeFileSync } = await import('node:fs');
       const { lookup } = await import('node:dns/promises');
       const net = await import('node:net');
       await assert.rejects(lookup('example.com'));
@@ -171,7 +171,10 @@ describe.runIf(process.env.CHECK_DOCKER)('the containers', { timeout: 180_000 },
       for (const left of ['left', process.env.HOME + '/left', '/tmp/left']) {
         assert(!existsSync(left));
         writeFileSync(left, '');
-      }`;
+      }
+      // Nobody can delete what is in it, and the answer must still arrive.
+      mkdirSync('locked/inside', { recursive: true });
+      chmodSync('locked', 0);`;
     const base = { ...BASE, '.git/config': 'invented', 'test/held.test.mjs': test('held', body) };
     const folder = mkdtempSync(join(root, 'held-'));
     const patch = join(folder, 'change.patch');

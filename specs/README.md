@@ -6,7 +6,7 @@ What each status claims, and the evidence it requires, is defined in the
 [spec metadata rules](https://github.com/pedronastasi/dev-standards/blob/main/docs/spec-metadata.md). `specified` means the behaviour
 described is **not** in the code yet.
 
-**Tests** counts the files under `test//` citing the spec, and is derived
+**Tests** counts the files under `test/` citing the spec, and is derived
 on every run rather than declared. A spec marked `implemented` with no citing
 test fails the check.
 

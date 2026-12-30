@@ -82,6 +82,15 @@ export function sortChange(
   return sorted;
 }
 
+/** Its failure must not hide an answer: a test can leave a folder nobody can enter. */
+function tidy(folder: string) {
+  try {
+    rmSync(folder, { recursive: true, force: true });
+  } catch {
+    // The job's machine is thrown away.
+  }
+}
+
 const run = promisify(execFile);
 
 /** Copies a folder without opening its files, links and hard links as they are. */
@@ -184,7 +193,7 @@ export async function prove(options: ProveOptions, seams: Seams = {}): Promise<P
         if ((await closed(job, withPatch, command)).ending !== 'passed') return 'not applied';
       }
       const ran = await closed(job, [], ['sh', '-c', test], seconds);
-      rmSync(job, { recursive: true, force: true });
+      tidy(job);
       return ran;
     };
 
@@ -210,10 +219,6 @@ export async function prove(options: ProveOptions, seams: Seams = {}): Promise<P
 
     return { proved: true, failure, ...touched };
   } finally {
-    try {
-      rmSync(folder, { recursive: true, force: true });
-    } catch {
-      // A test can leave a folder nobody can enter. The job's machine is thrown away.
-    }
+    tidy(folder);
   }
 }
