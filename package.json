@@ -15,7 +15,7 @@
   "author": "Pedro Nastasi",
   "type": "module",
   "engines": {
-    "node": ">=22.12"
+    "node": ">=22.18"
   },
   "packageManager": "pnpm@12.31.0",
   "scripts": {
@@ -23,7 +23,8 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:fence": "FENCE_DOCKER=1 vitest run test/fence/docker.test.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

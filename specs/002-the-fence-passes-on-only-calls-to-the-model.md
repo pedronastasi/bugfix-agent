@@ -1,5 +1,7 @@
 ---
-status: specified
+status: implemented
+implemented: 2026-12-30
+pr: 5
 constitution: [C2]
 ---
 
@@ -90,7 +92,8 @@ a beta does nothing without a field or a block that is refused.
 
 A refusal answers with an error that names the rule, so the agent does not try
 the same thing again. The log says when, which rule and which path, never the
-content: a caller's log may be public.
+content: a caller's log may be public. A path that is not one of the two is
+logged as `other`, since the box chooses it and could write data there.
 
 ## The key stays outside the box
 
@@ -110,8 +113,8 @@ used.
 
 Either way the box can spend: the agent, or code it runs, may call the model
 until something stops it. The gatekeeper stops at 200 requests a run, unless the
-caller sets another limit. The number is chosen, not measured; 001's limits on
-turns and minutes hold too.
+caller sets another limit. A call to `count_tokens` counts as one. The number is
+chosen, not measured; 001's limits on turns and minutes hold too.
 
 ## The fence is tested before each run, and stops it if it leaks
 
@@ -163,7 +166,7 @@ is the caller's choice when they turn this on.
    request names that server in its address or its `Host` header, or when the
    fake API answers with a redirect to it; or if a header the API does not
    document arrives. Each refusal must name its rule in the answer, and its rule
-   and path in the log.
+   and path, or `other`, in the log.
 4. A test runs the pinned Claude Code through the fence against the fake API. It
    fails unless a session that reads, edits and runs a command finishes with no
    refusal, with an API key and with a subscription's token.
@@ -173,8 +176,9 @@ is the caller's choice when they turn this on.
 6. By hand before the first release: one real session with an API key and one
    with a subscription's token.
 
-What this misses: the tests try the ways out we thought of. A flaw in Docker or
-in the kernel would let the agent past all of them; the job's machine is thrown
-away after each run, which limits what it finds there. Whether a feature on the
-lists can be made to fetch something is judged by reading its documentation, not
-by a test.
+What this misses: the tests try the ways out we thought of. GitHub's machines
+have no IPv6, so no test opens that way on purpose. A flaw in Docker or in the
+kernel would let the agent past all of them; the job's machine is thrown away
+after each run, which limits what it finds there. Whether a feature on the lists
+can be made to fetch something is judged by reading its documentation, not by a
+test.
