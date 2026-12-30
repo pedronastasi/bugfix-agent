@@ -1,4 +1,4 @@
-# proven-fix
+# bugfix-agent
 
 An agent that takes a production error from a GitHub issue, looks for its cause
 and proposes a fix with proof: a test that failed without the fix and passed

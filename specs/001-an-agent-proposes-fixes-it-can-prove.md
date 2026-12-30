@@ -11,8 +11,8 @@ takes, what the agent can reach, how a fix is proved and what may be published.
 It leaves out collecting errors, opening the issues, and merging, deploying or
 closing anything.
 
-The working name is `proven-fix`. What this says of Claude Code and GitHub was
-read in their documentation on 2026-12-29.
+What this says of Claude Code and GitHub was read in their documentation on
+2026-12-29.
 
 ## Two promises, and what each one means
 
