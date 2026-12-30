@@ -32,7 +32,10 @@ _Enforced by:_ a test per failure path.
 The project proposes. No code path merges or approves a pull request, or closes
 an issue, and no setting turns that on.
 
-_Enforced by:_ a test of this repository's workflows, and review.
+_Enforced by:_ a test of this repository's workflows: no command or call that
+merges, approves or closes, and no write access but what it lists. It cannot see
+inside the shared workflows they call, which are pinned to a commit, so a person
+reads each new version.
 _Rationale:_ the text the agent reads may come from a stranger. A person's
 review is the last control, so nothing here may stand in for it.
 
