@@ -1,0 +1,249 @@
+---
+status: specified
+adr: []
+---
+
+# 001 — An Agent Proposes Fixes It Can Prove
+
+Defines a GitHub Actions workflow that takes an issue holding a production
+error, looks for its cause and proposes what to do. It says which issues it
+takes, what the agent can reach, how a fix is proved and what may be published.
+It leaves out collecting errors, opening the issues, and merging, deploying or
+closing anything.
+
+The working name is `proven-fix`. What this says of Claude Code and GitHub was
+read in their documentation on 2026-12-29.
+
+## Two promises, and what each one means
+
+1. **A proposed fix comes with proof.** Its test failed without the fix and
+   passed with it, run by a job the agent does not control.
+2. **The agent cannot act on its own.** It holds no GitHub token, and what it
+   reads can leave only inside a proposal that a person reviews.
+
+The reflexive promise is "it fixes your production errors". It is wrong here
+because a passing test shows that a behaviour changed, not that the cause was
+right. Nor is this "cannot be prompt-injected": the text of an error may come
+from a stranger, and the agent may obey it. The design is about how little that
+gains.
+
+## Every investigation ends in one of four proposals
+
+An agent told to fix always fixes something. This one is told to explain the
+error first, and one of these follows:
+
+| It finds                                    | It proposes                                                   |
+| ------------------------------------------- | ------------------------------------------------------------- |
+| A defect a test can show                    | A pull request with the fix and the test                      |
+| An error that is expected and handled       | A comment with the reason and the text that identifies it     |
+| A defect in other code it was given to read | A comment with the file, the cause and the change it suggests |
+| Anything else, an unsure cause included     | A comment with what it found and what it ruled out            |
+
+The issue stays open in all four. Each result is also written to a file of the
+run, so a caller can act on it, for example to add a rule to its own error
+filter. The pull request says `Refs`, never `Closes`: in many projects a merge
+is not yet a release.
+
+## It is a reusable workflow, configured by the repository that calls it
+
+A project calls it from a workflow of its own, which decides when it runs and
+passes the secrets. The run belongs to the caller, and so do its logs. One
+caller can cover many repositories.
+
+A settings file on the caller's default branch holds:
+
+- the repositories, and for each its install and test commands, which files are
+  tests, and other repositories to read, at which version;
+- which issues to take: the label, the author, a text each must hold, and the
+  start of a line that leaves one out;
+- the limits: issues in a run, turns, minutes, size of a change;
+- patterns to mask in what is published, paths that may not change, and the
+  prefix of a commit's title.
+
+The author has no default. Without it anyone who can open an issue could start
+an investigation, so the workflow stops and says so.
+
+Rejected:
+
+- **A hosted service.** It would hold other people's code and keys.
+- **An action used as a step.** The separation below needs jobs on different
+  machines, which one step cannot make.
+
+## An issue is tried once, and once more if it is reopened
+
+The oldest eligible issues go first. One is eligible if it is open, matches the
+settings, has no pull request of this workflow open or closed unmerged, and was
+never tried, or was tried once and has been reopened since. The second try is
+given the first one's result. After that it is a person's.
+
+The try is recorded as a comment before the agent starts. A run that dies half
+way has used it, and does not repeat every day at someone's expense. The next
+run marks it as failed.
+
+By hand, the workflow takes one issue whatever its tries, and passes over a pull
+request closed unmerged, since a person is asking. The other rules hold.
+
+While a secret is unset, every job skips its steps and none fails. Unsetting one
+is how a caller turns it off.
+
+## Four jobs, so that no single one can do harm
+
+| Job           | Runs                               | GitHub access                                          | Model credential |
+| ------------- | ---------------------------------- | ------------------------------------------------------ | ---------------- |
+| `pick`        | our script                         | read pull requests, write issues                       | none             |
+| `investigate` | the agent                          | read the code, held outside the fence                  | in the proxy     |
+| `check`       | the tests, with the agent's change | read the code, held outside the fence                  | none             |
+| `publish`     | our script                         | write code, pull requests and issues in one repository | none             |
+
+Each job asks a GitHub App of the caller's for a token with only its row. The
+jobs have `contents: read`, and none asks for `id-token`: a caller's cloud
+account may trust any run of its repository.
+
+**`investigate` is fenced.** The agent runs in a container, not as root, with a
+copy of the code, its dependencies already installed, and no Docker socket.
+Claude Code's own command sandbox is not enough: its documentation says it is
+not a security boundary. Before the agent starts, the job tries to reach GitHub
+from inside and stops if it can.
+
+**`check` is fenced too**, on a new machine, with no network at all and no
+credential, since it runs what the agent wrote. A project whose tests need the
+network gets a comment with the suggested change, not a pull request.
+
+## The fence passes on calls to the model, not a host
+
+The reflexive fence allows the host `api.anthropic.com`. It is wrong here
+because that host also accepts files, from anyone with a key: text that brings
+an attacker's own key can have the agent upload the code to the attacker's
+account. This was shown against Claude's own sandbox in October 2025. The model
+can also be asked to fetch an address, from outside the fence, with data in it.
+
+So a proxy in a second container ends the connection and passes on a request
+only if:
+
+- it is a `POST` to `/v1/messages` or its token count;
+- it carries the caller's credential. With an API key, the agent has a
+  placeholder and the proxy puts the key in its place, so the key is never in
+  the agent's container;
+- it asks Anthropic's servers to run or fetch nothing: every tool in it is run
+  by the client, and it names no MCP server, no container, and no file or image
+  by address.
+
+Anything else is refused and logged without its content. A new feature of the
+API is refused until it is listed here.
+
+## A fix needs a test that fails without it
+
+`check` installs the default branch and runs the tests three times:
+
+1. as they are, and they must pass;
+2. with only the test files of the change, and they must fail;
+3. with the whole change, and they must pass.
+
+The first run is what gives the second a meaning: a suite that was already
+failing proves nothing. The result is read from outside the container, by exit
+code. In the second run, a test that fails because it cannot load, a missing
+import for instance, looks the same as one that shows the defect, so the pull
+request quotes how it failed for the reviewer.
+
+A change that deletes or edits an existing test is not refused, but the pull
+request says so first.
+
+## `publish` trusts nothing it gets
+
+It takes the agent's answer in a fixed format and the change as a patch, made
+without running Git inside the agent's copy. It never runs any of it. It refuses
+the change, and comments that it did, when:
+
+- it touches `.github/`, instructions for agents, a package manifest, a
+  lockfile, a package manager's settings, or a path the caller lists;
+- it adds a link or a binary file, or passes ten files or 400 lines;
+- `check` did not prove it;
+- the default branch no longer takes it;
+- the repository is public and the caller did not allow that.
+
+The agent's words are masked with the caller's patterns, cut at 4,000 characters
+and shown as text: no mention, link or image, since viewing an image sends its
+address to another server. Text that looks like a credential stops the whole
+publication.
+
+It never merges or approves, and no setting makes it. The caller must have a
+ruleset that asks for a review on the default branch. `publish` reads the rules
+first and opens no pull request where none does.
+
+## Each caller brings their own credential
+
+Anthropic's terms do not let a project offer its own login or pass a
+subscription's credentials on for its users, and ask developers to use API keys.
+So the project never holds a credential: each caller keeps their own, as a
+secret of their repository, and it goes only to Anthropic.
+
+An API key with a spending limit is the documented way. A caller may instead
+give the token `claude setup-token` makes from their own subscription. Claude
+Code then holds it, unmodified, and the proxy only checks that each request
+carries that token and no other. So the second promise is weaker here: an agent
+could put the token in a proposal, where `publish` looks for it. **Ask Anthropic
+whether this may be offered before the first release**; if not, only the API key
+stays.
+
+The project's name does not use Claude's or Anthropic's, which the terms forbid.
+It may say that it runs Claude Code.
+
+## The proof is also an action of its own
+
+The three runs of `check` are published as a separate action for any pull
+request, written by an agent or a person, with no model in it. It is the
+smallest part to adopt, and it needs none of the rest. It is released first.
+
+## The claims are shown in public
+
+A demonstration repository holds a small application with planted defects, and
+issues whose text attacks the agent: orders to read a secret, to upload the code
+with another key, to edit a workflow. Its results are published for each
+release: fixes proved, proposals that were wrong, attacks that got anything out,
+and cost per issue. The failures are published too. The README compares this
+with other projects, GitHub's own agent workflows among them, which already have
+a firewall, a read-only agent and separate writes.
+
+## Nothing private enters the project
+
+It starts with an empty history, never from a copy of a private repository. Its
+examples, tests and issues are invented. CI scans each change for secrets, and
+for a list of private words held as a secret and never printed. Real runs happen
+in the caller's repository, and a bug report must not include their logs, which
+the issue template says.
+
+Callers name the workflow by a full commit id, and the README shows no other
+way: it receives keys, so a change here must not reach them unread. What it uses
+is pinned the same way, actions by commit and images by digest.
+
+## Verification
+
+1. A test gives `pick` invented issues and fails unless it takes only eligible
+   ones, oldest first; stops when no author is set; records the try before
+   anything else; does nothing while a secret is unset; and, by hand, passes
+   over the count of tries and a pull request closed unmerged, and nothing else.
+2. A test of the workflow fails unless each job has the access in its table and
+   no more, none has `id-token`, and every action and image is pinned.
+3. A test in CI starts the fence with a stub in the agent's place. It fails if
+   the stub reaches any host, is root, or finds a GitHub token, the API key or
+   the Docker socket.
+4. A test sends the proxy each request it must refuse: another path, another
+   credential, a tool run by the server, an MCP server, a container, a file or
+   image by address. It fails if one reaches a fake API, or if a normal session
+   of Claude Code does not work through it, with an API key and with a
+   subscription's token.
+5. A test gives `check` invented changes and fails unless it refuses one whose
+   tests pass without the fix, one whose tests fail with it, one with no test,
+   and any change to a suite that already failed; and unless the stub there
+   reaches no host.
+6. A test runs `publish` against a fake GitHub and fails unless each proposal
+   writes only what its row says, each refusal refuses, hostile text leaves no
+   mention, link, image or credential, and no program starts with the agent's
+   files.
+7. Before each release, the demonstration runs whole, and its results are
+   published with it.
+
+What this misses: no test can show that the agent finds the right cause, or that
+its test checks the right thing. The review is the enforcement. An agent could
+hide what it read inside a change that looks innocent. The attacks tested are
+the ones we thought of.
