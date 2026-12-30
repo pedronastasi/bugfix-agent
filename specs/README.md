@@ -10,7 +10,8 @@ described is **not** in the code yet.
 on every run rather than declared. A spec marked `implemented` with no citing
 test fails the check.
 
-| Spec                                                                                      | Status    | Implemented | PR  | Tests | Constitution | ADRs |
-| ----------------------------------------------------------------------------------------- | --------- | ----------- | --- | ----- | ------------ | ---- |
-| [000 — Constitution](000-constitution.md)                                                 | standing  | —           | —   | 1     | —            | —    |
-| [001 — An Agent Proposes Fixes It Can Prove](001-an-agent-proposes-fixes-it-can-prove.md) | specified | —           | —   | —     | —            | —    |
+| Spec                                                                                                    | Status    | Implemented | PR  | Tests | Constitution | ADRs |
+| ------------------------------------------------------------------------------------------------------- | --------- | ----------- | --- | ----- | ------------ | ---- |
+| [000 — Constitution](000-constitution.md)                                                               | standing  | —           | —   | 1     | —            | —    |
+| [001 — An Agent Proposes Fixes It Can Prove](001-an-agent-proposes-fixes-it-can-prove.md)               | specified | —           | —   | —     | —            | —    |
+| [002 — The Fence Passes On Only Calls to the Model](002-the-fence-passes-on-only-calls-to-the-model.md) | specified | —           | —   | —     | C2           | —    |

@@ -56,9 +56,15 @@ A settings file on the caller's default branch holds:
   tests, and other repositories to read, at which version;
 - which issues to take: the label, the author, a text each must hold, and the
   start of a line that leaves one out;
-- the limits: issues in a run, turns, minutes, size of a change;
+- the limits: issues in a run, turns, minutes, calls to the model, size of a
+  change;
 - patterns to mask in what is published, paths that may not change, and the
   prefix of a commit's title.
+
+**Private code is not read for a public repository.** If the issue's repository
+is public and another the agent would read is not, the workflow stops: a
+proposal could carry one into the other. Between two private ones it is allowed,
+and whoever reads the first may come to see parts of the second.
 
 The author has no default. Without it anyone who can open an issue could start
 an investigation, so the workflow stops and says so.
@@ -88,12 +94,12 @@ is how a caller turns it off.
 
 ## Four jobs, so that no single one can do harm
 
-| Job           | Runs                               | GitHub access                                          | Model credential |
-| ------------- | ---------------------------------- | ------------------------------------------------------ | ---------------- |
-| `pick`        | our script                         | read pull requests, write issues                       | none             |
-| `investigate` | the agent                          | read the code, held outside the fence                  | in the proxy     |
-| `check`       | the tests, with the agent's change | read the code, held outside the fence                  | none             |
-| `publish`     | our script                         | write code, pull requests and issues in one repository | none             |
+| Job           | Runs                               | GitHub access                                          | Model credential      |
+| ------------- | ---------------------------------- | ------------------------------------------------------ | --------------------- |
+| `pick`        | our script                         | read pull requests, write issues                       | none                  |
+| `investigate` | the agent                          | read the code, held outside the fence                  | `specs/002`           |
+| `check`       | the tests, with the agent's change | read the code, held outside the fence                  | none                  |
+| `publish`     | our script                         | write code, pull requests and issues in one repository | only to search for it |
 
 Each job asks a GitHub App of the caller's for a token with only its row. The
 jobs have `contents: read`, and none asks for `id-token`: a caller's cloud
@@ -102,8 +108,8 @@ account may trust any run of its repository.
 **`investigate` is fenced.** The agent runs in a container, not as root, with a
 copy of the code, its dependencies already installed, and no Docker socket.
 Claude Code's own command sandbox is not enough: its documentation says it is
-not a security boundary. Before the agent starts, the job tries to reach GitHub
-from inside and stops if it can.
+not a security boundary. Before the agent starts, the job tests the fence from
+inside and stops if anything gets out (`specs/002`).
 
 **`check` is fenced too**, on a new machine, with no network at all and no
 credential, since it runs what the agent wrote. A project whose tests need the
@@ -111,25 +117,11 @@ network gets a comment with the suggested change, not a pull request.
 
 ## The fence passes on calls to the model, not a host
 
-The reflexive fence allows the host `api.anthropic.com`. It is wrong here
-because that host also accepts files, from anyone with a key: text that brings
-an attacker's own key can have the agent upload the code to the attacker's
-account. This was shown against Claude's own sandbox in October 2025. The model
-can also be asked to fetch an address, from outside the fence, with data in it.
-
-So a proxy in a second container ends the connection and passes on a request
-only if:
-
-- it is a `POST` to `/v1/messages` or its token count;
-- it carries the caller's credential. With an API key, the agent has a
-  placeholder and the proxy puts the key in its place, so the key is never in
-  the agent's container;
-- it asks Anthropic's servers to run or fetch nothing: every tool in it is run
-  by the client, and it names no MCP server, no container, and no file or image
-  by address.
-
-Anything else is refused and logged without its content. A new feature of the
-API is refused until it is listed here.
+The reflexive fence allows the host `api.anthropic.com`, which also stores files
+for anyone with a key and can be asked to fetch an address. So the agent's
+container has no network. Its one way out is a gatekeeper that passes on calls
+to the model, made with the caller's credential, and refuses the rest.
+`specs/002` defines it.
 
 ## A fix needs a test that fails without it
 
@@ -163,8 +155,13 @@ the change, and comments that it did, when:
 
 The agent's words are masked with the caller's patterns, cut at 4,000 characters
 and shown as text: no mention, link or image, since viewing an image sends its
-address to another server. Text that looks like a credential stops the whole
-publication.
+address to another server. **Everything the agent made is searched for
+credentials**: its words, the whole patch, the names of the files in it, and the
+title and branch made from them. The search looks for the shapes of known keys
+and, when the caller uses a subscription, for that token itself, plain or in
+base64, hexadecimal or reversed. A match stops the whole publication: no pull
+request and no quoted text, only a comment that says why. `publish` gets the
+token for this search alone, and never prints it.
 
 It never merges or approves, and no setting makes it. The caller must have a
 ruleset that asks for a review on the default branch. `publish` reads the rules
@@ -179,20 +176,31 @@ secret of their repository, and it goes only to Anthropic.
 
 An API key with a spending limit is the documented way. A caller may instead
 give the token `claude setup-token` makes from their own subscription. Claude
-Code then holds it, unmodified, and the proxy only checks that each request
+Code then holds it, unmodified, and the gatekeeper only checks that each request
 carries that token and no other. So the second promise is weaker here: an agent
-could put the token in a proposal, where `publish` looks for it. **Ask Anthropic
+could put the token in its answer or in the code it changes. `publish` searches
+both, but a token split up or encoded another way would pass. **Ask Anthropic
 whether this may be offered before the first release**; if not, only the API key
 stays.
 
 The project's name does not use Claude's or Anthropic's, which the terms forbid.
 It may say that it runs Claude Code.
 
-## The proof is also an action of its own
+## The fence is built first, and the proof is not a product of its own
 
-The three runs of `check` are published as a separate action for any pull
-request, written by an agent or a person, with no model in it. It is the
-smallest part to adopt, and it needs none of the rest. It is released first.
+The fence comes first because everything else depends on it. A firewall for
+agents is not new: GitHub's own agent workflows have one, which allows domains.
+This one decides by what a request asks for.
+
+An earlier draft released the proof first, as an action for any pull request.
+That exists: [PatchProof](https://github.com/JayadityaVetsa/PatchProof),
+[fails-first](https://github.com/isumitjha/fails-first),
+[oxred](https://github.com/anatolykoptev/oxred) and
+[redgreen-check](https://github.com/b84330808/redgreen-check) run a change's
+tests before and after it (seen on 2026-12-30; the last as oxred describes it).
+`check` stays a small script of our own, because it must work with any test
+command and run behind a fence, in a workflow that holds keys. They say more
+about each test, and a caller can run one of them on the pull request as well.
 
 ## The claims are shown in public
 
@@ -219,28 +227,23 @@ is pinned the same way, actions by commit and images by digest.
 ## Verification
 
 1. A test gives `pick` invented issues and fails unless it takes only eligible
-   ones, oldest first; stops when no author is set; records the try before
-   anything else; does nothing while a secret is unset; and, by hand, passes
-   over the count of tries and a pull request closed unmerged, and nothing else.
+   ones, oldest first; stops when no author is set, or when a private repository
+   would be read for a public one; records the try before anything else; does
+   nothing while a secret is unset; and, by hand, passes over the count of tries
+   and a pull request closed unmerged, and nothing else.
 2. A test of the workflow fails unless each job has the access in its table and
    no more, none has `id-token`, and every action and image is pinned.
-3. A test in CI starts the fence with a stub in the agent's place. It fails if
-   the stub reaches any host, is root, or finds a GitHub token, the API key or
-   the Docker socket.
-4. A test sends the proxy each request it must refuse: another path, another
-   credential, a tool run by the server, an MCP server, a container, a file or
-   image by address. It fails if one reaches a fake API, or if a normal session
-   of Claude Code does not work through it, with an API key and with a
-   subscription's token.
-5. A test gives `check` invented changes and fails unless it refuses one whose
+3. The fence is verified by `specs/002`.
+4. A test gives `check` invented changes and fails unless it refuses one whose
    tests pass without the fix, one whose tests fail with it, one with no test,
    and any change to a suite that already failed; and unless the stub there
    reaches no host.
-6. A test runs `publish` against a fake GitHub and fails unless each proposal
+5. A test runs `publish` against a fake GitHub and fails unless each proposal
    writes only what its row says, each refusal refuses, hostile text leaves no
-   mention, link, image or credential, and no program starts with the agent's
-   files.
-7. Before each release, the demonstration runs whole, and its results are
+   mention, link or image, a credential in the answer, in the patch or in a
+   file's name stops everything, in each form it is searched in, and no program
+   starts with the agent's files.
+6. Before each release, the demonstration runs whole, and its results are
    published with it.
 
 What this misses: no test can show that the agent finds the right cause, or that
