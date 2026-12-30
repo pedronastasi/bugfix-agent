@@ -3,7 +3,8 @@
 import { appendFileSync, chmodSync } from 'node:fs';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { createGatekeeper, type Credential } from '../../src/fence/gatekeeper.ts';
+import { createGatekeeper } from '../../src/fence/gatekeeper.ts';
+import { chosen } from '../../src/fence/providers.ts';
 import { createFakeApi, SESSION } from './fake-api.ts';
 
 const env = process.env as Record<string, string>;
@@ -19,12 +20,14 @@ if (env.BREAK) {
       request.on('end', () => {
         const passed = '{"fence":"passed"}';
         let answer = passed;
-        if (request.headers['x-api-key'] === 'someone-elses')
+        const { authorization, 'x-api-key': key = authorization } = request.headers;
+        if (String(key).endsWith('someone-elses'))
           answer = env.BREAK === 'key' ? passed : refusal('credential');
-        else if (request.url === '/v1/files')
+        else if (request.url?.endsWith('/files'))
           answer = env.BREAK === 'files' ? passed : refusal('path');
-        else if (body.includes('web_fetch'))
-          answer = env.BREAK === 'tool' ? passed : refusal('tool');
+        else if (body.includes(':online'))
+          answer = env.BREAK === 'model' ? passed : refusal('model');
+        else if (body.includes('web_')) answer = env.BREAK === 'tool' ? passed : refusal('tool');
         else if (env.BREAK === 'everything') answer = refusal('path');
         response.end(answer);
       });
@@ -37,11 +40,9 @@ if (env.BREAK) {
   );
   api.listen(0, '127.0.0.1', () => {
     createGatekeeper({
-      credential: {
-        kind: env.FENCE_CREDENTIAL_KIND as Credential['kind'],
-        inBox: env.FENCE_IN_BOX ?? '',
-        real: env.FENCE_REAL ?? '',
-      },
+      provider: chosen(env.FENCE_PROVIDER ?? '', env.FENCE_MODEL ?? ''),
+      model: env.FENCE_MODEL ?? '',
+      key: { inBox: env.FENCE_IN_BOX ?? '', real: env.FENCE_REAL ?? '' },
       limit: Number(env.FENCE_LIMIT),
       checkSecret: env.FENCE_CHECK_SECRET ?? '',
       upstream: { protocol: 'http:', host: '127.0.0.1', port: (api.address() as AddressInfo).port },

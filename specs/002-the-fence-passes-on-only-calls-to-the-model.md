@@ -1,5 +1,6 @@
 ---
-status: specified
+status: implemented
+implemented: 2026-12-30
 constitution: [C2]
 adr: [0001]
 ---
@@ -14,8 +15,8 @@ the agent is asked to do.
 What it says of Pi and of the providers was read in their documentation on
 2026-12-30, unless it gives another source.
 
-A first version, for Claude Code alone, is in the code since 2026-12-30 (pull
-request 5). This one replaces it (ADR-0001) and is not built yet.
+A first version, for Claude Code alone, was built on 2026-12-30 (pull request 5).
+This one replaced it (ADR-0001).
 
 ## Allowing a host is not a fence
 
@@ -113,12 +114,17 @@ the session among them.
 **OpenRouter can search without being asked.** An account can turn plugins on
 for all its requests, web search included. So for that provider the gatekeeper
 adds the field that turns web search off, and the README asks for an account
-with no default plugins.
+with no default plugins, since an account can also forbid a request to turn one
+off. The settings may not name a model with `:online`, nor a preset, which is a
+prompt, tools and models saved in the account: the run stops.
 
 **A new feature is refused until it is listed.** Pi gains fields with its
 releases, and passing on an unknown one would undo the fence. So Pi's version is
 pinned, each list is made from its recorded requests, and moving to a new
-version runs the tests again. The price is that an upgrade can stop the agent
+version runs the tests again. The lists add what the providers document of a
+model's reasoning, since Pi sends it back as it came. Pi's settings turn off the
+two things it would send to Anthropic that the rules refuse: a stored thread and
+a second model to fall back on. The price is that an upgrade can stop the agent
 until someone reads what is new. Values of `anthropic-beta` are passed on, since
 a beta does nothing without a field or a block that is refused.
 

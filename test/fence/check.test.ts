@@ -26,10 +26,11 @@ describe("the check's answer (specs/002 V2)", () => {
   });
 });
 
-describe("the run's summary (specs/002 V2, V5)", () => {
+describe("the run's summary (specs/002 V2, V6)", () => {
   it('names the items that stopped the run', () => {
     const summary = summaryOf({
-      kind: 'api-key',
+      provider: 'openai',
+      model: 'some-model',
       outcome: 'stopped',
       open: ['no names', 'no Docker'],
       entries: [],
@@ -37,9 +38,10 @@ describe("the run's summary (specs/002 V2, V5)", () => {
     expect(summary).toContain('Not closed: no names, no Docker');
   });
 
-  it("names the credential's kind, the calls and the agent's refusals, not the check's", () => {
+  it("names the provider, the model, the calls and the agent's refusals, not the check's", () => {
     const summary = summaryOf({
-      kind: 'subscription',
+      provider: 'openrouter',
+      model: 'some/model',
       outcome: 'finished',
       exitCode: 0,
       entries: [
@@ -49,7 +51,7 @@ describe("the run's summary (specs/002 V2, V5)", () => {
         entry({ outcome: 'refused', rule: 'tool' }),
       ],
     });
-    expect(summary).toContain("a subscription's token");
+    expect(summary).toContain('`some/model`, from OpenRouter');
     expect(summary).toContain('Calls to the model: 1');
     expect(summary).toContain('`tool`: 1');
     expect(summary).not.toContain('`path`');

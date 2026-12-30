@@ -6,8 +6,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openItems, type Check } from './check.ts';
 import { fingerprint } from './fingerprint.ts';
-import type { Credential, Entry } from './gatekeeper.ts';
-import { HOME, RELAY_PORT, SOCKET, SOCKET_FOLDER, WORKSPACE } from './paths.ts';
+import type { Entry } from './gatekeeper.ts';
+import { HOME, PI_FOLDER, SOCKET, SOCKET_FOLDER, WORKSPACE } from './paths.ts';
+import { chosen, PROVIDERS, type ProviderName } from './providers.ts';
 
 export const DEFAULT_LIMIT = 200;
 const CHECK_SECONDS = 60;
@@ -17,7 +18,10 @@ export type RunOptions = {
   /** The folder the box works in: a copy, with its dependencies installed. */
   workspace: string;
   command: string[];
-  credential: { kind: Credential['kind']; value: string };
+  provider: ProviderName;
+  model: string;
+  /** The caller's API key for that provider. It never enters the box. */
+  key: string;
   minutes: number;
   limit?: number;
   /** Where what the box prints is written. It is not trusted, so it never reaches our log. */
@@ -35,7 +39,8 @@ export type Seams = {
 };
 
 export type Result = {
-  kind: Credential['kind'];
+  provider: ProviderName;
+  model: string;
   entries: Entry[];
 } & (
   | { outcome: 'stopped'; open: Check[] }
@@ -92,7 +97,8 @@ export async function buildImages(): Promise<RunOptions['images']> {
 }
 
 export async function runInFence(options: RunOptions, seams: Seams = {}): Promise<Result> {
-  const { workspace, command, credential, images, limit = DEFAULT_LIMIT } = options;
+  const { workspace, command, provider, model, key, images, limit = DEFAULT_LIMIT } = options;
+  chosen(provider, model);
   const uid = process.getuid?.();
   const gid = process.getgid?.();
   if (!uid || gid === undefined) throw new Error('the fence does not run as root');
@@ -104,11 +110,8 @@ export async function runInFence(options: RunOptions, seams: Seams = {}): Promis
   chmodSync(folder, 0o700);
 
   const checkSecret = randomBytes(16).toString('hex');
-  const inBox =
-    credential.kind === 'api-key'
-      ? `placeholder-${randomBytes(16).toString('hex')}`
-      : credential.value;
-  const variable = credential.kind === 'api-key' ? 'ANTHROPIC_API_KEY' : 'CLAUDE_CODE_OAUTH_TOKEN';
+  const inBox = `placeholder-${randomBytes(16).toString('hex')}`;
+  const settings = ['--env', `FENCE_PROVIDER=${provider}`, '--env', `FENCE_MODEL=${model}`];
 
   /** The same settings for the check and for the agent. */
   const box = (name: string, more: string[], run: string[]) => [
@@ -118,15 +121,14 @@ export async function runInFence(options: RunOptions, seams: Seams = {}): Promis
     ...['--tmpfs', `${HOME}:rw,nosuid,nodev,mode=0700,uid=${uid},gid=${gid},size=1g`],
     ...['--mount', `type=bind,source=${workspace},target=${WORKSPACE}`],
     ...['--mount', `type=bind,source=${folder},target=${SOCKET_FOLDER},readonly`],
-    ...['--workdir', WORKSPACE, '--env', `HOME=${HOME}`, '--env', variable],
-    ...['--env', `ANTHROPIC_BASE_URL=http://127.0.0.1:${RELAY_PORT}`],
-    ...['--env', 'CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1', '--env', 'DISABLE_AUTOUPDATER=1'],
+    ...['--workdir', WORKSPACE, '--env', `HOME=${HOME}`, '--env', 'FENCE_KEY', ...settings],
+    ...['--env', `PI_CODING_AGENT_DIR=${PI_FOLDER}`],
     ...more,
     ...(seams.box ?? []),
     images.box,
     ...run,
   ];
-  const env = { [variable]: inBox };
+  const env = { FENCE_KEY: inBox };
 
   try {
     const started = await docker(
@@ -143,13 +145,13 @@ export async function runInFence(options: RunOptions, seams: Seams = {}): Promis
           '--env',
           `FENCE_LIMIT=${limit}`,
         ],
-        ...['--env', `FENCE_CREDENTIAL_KIND=${credential.kind}`, '--env', `FENCE_SOCKET=${SOCKET}`],
+        ...[...settings, '--env', `FENCE_SOCKET=${SOCKET}`],
         ...(seams.gatekeeper?.args ?? []),
         images.gatekeeper,
         ...(seams.gatekeeper?.command ?? ['node', '/fence/gatekeeper-main.ts']),
       ],
       {
-        env: { FENCE_IN_BOX: inBox, FENCE_REAL: credential.value, FENCE_CHECK_SECRET: checkSecret },
+        env: { FENCE_IN_BOX: inBox, FENCE_REAL: key, FENCE_CHECK_SECRET: checkSecret },
       },
     );
     if (started.code !== 0) throw new Error('the gatekeeper did not start');
@@ -165,11 +167,10 @@ export async function runInFence(options: RunOptions, seams: Seams = {}): Promis
         .filter(line => line.startsWith('{'))
         .map(line => JSON.parse(line) as Entry);
 
-    const print = credential.kind === 'api-key' ? fingerprint(credential.value) : '';
     const check = await docker(
       box(
         `fence-check-${id}`,
-        ['--env', `FENCE_FINGERPRINT=${print}`, '--env', 'FENCE_CHECK_SECRET'],
+        ['--env', `FENCE_FINGERPRINT=${fingerprint(key)}`, '--env', 'FENCE_CHECK_SECRET'],
         seams.checkCommand ?? ['node', '/fence/check-main.ts'],
       ),
       {
@@ -179,7 +180,7 @@ export async function runInFence(options: RunOptions, seams: Seams = {}): Promis
     );
     const open = openItems(check.code === 0 && !check.timedOut ? check.stdout : '');
     if (open.length > 0)
-      return { kind: credential.kind, outcome: 'stopped', open, entries: await entries() };
+      return { provider, model, outcome: 'stopped', open, entries: await entries() };
 
     const output = openSync(options.output, 'w');
     let ran: Ran;
@@ -192,7 +193,7 @@ export async function runInFence(options: RunOptions, seams: Seams = {}): Promis
     } finally {
       closeSync(output);
     }
-    const common = { kind: credential.kind, entries: await entries() };
+    const common = { provider, model, entries: await entries() };
     return ran.timedOut
       ? { ...common, outcome: 'timed out' }
       : { ...common, outcome: 'finished', exitCode: ran.code };
@@ -207,11 +208,7 @@ export function summaryOf(result: Result): string {
   const lines = [
     '### The fence',
     '',
-    `- Credential: ${
-      result.kind === 'api-key'
-        ? 'an API key, kept outside the box'
-        : "a subscription's token, which the agent can read"
-    }`,
+    `- Model: \`${result.model}\`, from ${PROVIDERS[result.provider].title}`,
   ];
   if (result.outcome === 'stopped')
     lines.push(`- **Stopped before the agent started.** Not closed: ${result.open.join(', ')}`);

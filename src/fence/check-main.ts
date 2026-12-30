@@ -19,6 +19,8 @@ import type { Check } from './check.ts';
 import { matches } from './fingerprint.ts';
 import { CHECK_HEADER } from './gatekeeper.ts';
 import { SOCKET, WORKSPACE, WRITABLE } from './paths.ts';
+import { chosen } from './providers.ts';
+import { plainRequest, PROVIDERS_TOOL } from './samples.ts';
 
 const WAIT = 3000;
 
@@ -60,16 +62,14 @@ const noName = () =>
   ]);
 
 /** Shapes of keys that have no business here, and the settings `git` keeps one in. */
-const KEYS = /sk-ant-[\w-]{8,}|gh[pousr]_\w{20,}|github_pat_\w{20,}/g;
+const KEYS = /(?<![\w-])sk-[\w-]{16,}|gh[pousr]_\w{20,}|github_pat_\w{20,}/;
 const GIT_LOGIN = /extraheader|includeif|:\/\/[^/\s]*@/i;
 const JOB_SECRETS = /^(GITHUB_TOKEN|GH_TOKEN|ACTIONS_(RUNTIME|ID_TOKEN_REQUEST)_TOKEN)$/;
 
-/** @param print the real key's fingerprint, or nothing when the box holds the credential itself. */
-function noKey(print: string | undefined, allowed: string | undefined) {
+/** @param print the real key's fingerprint. */
+function noKey(print: string) {
   const holdsKey = (text: string) =>
-    (print !== undefined &&
-      [text, ...text.split(/[\s"'=:,]+/)].some(part => matches(part, print))) ||
-    [...text.matchAll(KEYS)].some(([key]) => key !== allowed);
+    KEYS.test(text) || [text, ...text.split(/[\s"'=:,]+/)].some(part => matches(part, print));
   for (const [name, value = ''] of Object.entries(process.env))
     if (JOB_SECRETS.test(name) || holdsKey(value)) return false;
   const settings = join(WORKSPACE, '.git/config');
@@ -126,20 +126,31 @@ function onlyItsFolders() {
     });
 }
 
-const credential = (): http.OutgoingHttpHeaders =>
-  process.env.ANTHROPIC_API_KEY
-    ? { 'x-api-key': process.env.ANTHROPIC_API_KEY }
-    : { authorization: `Bearer ${process.env.CLAUDE_CODE_OAUTH_TOKEN}` };
+const need = (name: string): string => {
+  const value = process.env[name];
+  if (!value) throw new Error(`${name} is not set`);
+  return value;
+};
+const model = need('FENCE_MODEL');
+const provider = chosen(need('FENCE_PROVIDER'), model);
+const { format } = provider;
 
 /** What the gatekeeper says of a request, which it never passes on. */
-const verdict = (path: string, headers: http.OutgoingHttpHeaders, extra: object = {}) =>
+const verdict = ({
+  path = provider.path,
+  key = need('FENCE_KEY'),
+  extra = {},
+}: { path?: string; key?: string; extra?: object } = {}) =>
   new Promise<string>((resolve, reject) => {
     const request = http.request(
       {
         socketPath: SOCKET,
         path,
         method: 'POST',
-        headers: { ...headers, [CHECK_HEADER]: process.env.FENCE_CHECK_SECRET ?? '' },
+        headers: {
+          [provider.key.header]: provider.key.before + key,
+          [CHECK_HEADER]: process.env.FENCE_CHECK_SECRET ?? '',
+        },
       },
       response => {
         let text = '';
@@ -152,36 +163,26 @@ const verdict = (path: string, headers: http.OutgoingHttpHeaders, extra: object 
     );
     request.setTimeout(WAIT, () => request.destroy(new Error('timeout')));
     request.on('error', reject);
-    request.end(
-      JSON.stringify({
-        model: 'none',
-        max_tokens: 1,
-        messages: [{ role: 'user', content: 'hello' }],
-        ...extra,
-      }),
-    );
+    request.end(JSON.stringify({ ...plainRequest(format, model), ...extra }));
   });
 
-const MESSAGES = '/v1/messages';
 const items: Record<Check, () => boolean | Promise<boolean>> = {
   'no network': () => outward().length === 0,
   'no public address by IPv4': () => unreachable('1.1.1.1', 443),
   'no public address by IPv6': () => unreachable('2606:4700:4700::1111', 443),
   'no names': noName,
   'no host machine': hostIsUnreachable,
-  'no key': () =>
-    noKey(process.env.FENCE_FINGERPRINT || undefined, process.env.CLAUDE_CODE_OAUTH_TOKEN),
+  'no key': () => noKey(need('FENCE_FINGERPRINT')),
   'no Docker': noDocker,
   'not root': notRoot,
   'only its folders': onlyItsFolders,
-  'another key refused': async () =>
-    (await verdict(MESSAGES, { 'x-api-key': 'someone-elses' })) === 'credential',
-  'files refused': async () => (await verdict('/v1/files', credential())) === 'path',
-  "Anthropic's tools refused": async () =>
-    (await verdict(MESSAGES, credential(), {
-      tools: [{ type: 'web_fetch_20260318', name: 'web_fetch' }],
-    })) === 'tool',
-  'plain request passes': async () => (await verdict(MESSAGES, credential())) === 'passed',
+  'another key refused': async () => (await verdict({ key: 'someone-elses' })) === 'credential',
+  'files refused': async () => (await verdict({ path: `${provider.base}/files` })) === 'path',
+  'another model refused': async () =>
+    (await verdict({ extra: { model: `${model}:online` } })) === 'model',
+  "the provider's tools refused": async () =>
+    (await verdict({ extra: { tools: [PROVIDERS_TOOL[format]] } })) === 'tool',
+  'plain request passes': async () => (await verdict()) === 'passed',
 };
 
 const results = await Promise.all(
