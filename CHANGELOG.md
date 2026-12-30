@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.0 (2026-12-30)
+
+## What's Changed
+* ci: run the DeepSeek reviewer from its own files by @pedronastasi in https://github.com/pedronastasi/bugfix-agent/pull/11
+* feat: prove a fix with three runs of the tests (spec 003) by @pedronastasi in https://github.com/pedronastasi/bugfix-agent/pull/10
+* ci: let sibling repositories' reviews read this one by @pedronastasi in https://github.com/pedronastasi/bugfix-agent/pull/13
+
+
+**Full Changelog**: https://github.com/pedronastasi/bugfix-agent/compare/v0.2.0...v0.3.0
+
 ## 0.2.0 (2026-12-30)
 
 ## What's Changed
