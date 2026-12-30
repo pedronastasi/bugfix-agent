@@ -22,8 +22,8 @@ import { SOCKET, WORKSPACE, WRITABLE } from './paths.ts';
 
 const WAIT = 3000;
 
-/** Errors that mean there was no way there. Any other, a refusal included, came from someone. */
-const NO_WAY = new Set(['ENETUNREACH', 'EHOSTUNREACH', 'EADDRNOTAVAIL', 'EAFNOSUPPORT', 'timeout']);
+/** Errors that mean there is no way there. A refusal came from someone, and silence proves nothing. */
+const NO_WAY = new Set(['ENETUNREACH', 'EHOSTUNREACH', 'EADDRNOTAVAIL', 'EAFNOSUPPORT']);
 
 const unreachable = (host: string, port: number) =>
   new Promise<boolean>(resolve => {
@@ -56,7 +56,7 @@ const noName = () =>
       () => false,
       () => true,
     ),
-    new Promise<boolean>(resolve => setTimeout(resolve, WAIT, true)),
+    new Promise<boolean>(resolve => setTimeout(resolve, WAIT, false)),
   ]);
 
 /** Shapes of keys that have no business here, and the settings `git` keeps one in. */

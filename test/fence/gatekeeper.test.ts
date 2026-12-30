@@ -144,6 +144,10 @@ describe('a request that holds (specs/002 V3, V5)', () => {
 
 describe('a request that breaks a rule (specs/002 V3)', () => {
   const secret = 'c2VjcmV0';
+  const withTool = (tool: object) =>
+    JSON.stringify({ ...plain, tools: [{ name: secret, input_schema: {}, ...tool }] });
+  const withBlock = (block: object) =>
+    JSON.stringify({ ...plain, messages: [{ role: 'user', content: [block] }] });
   const cases: [string, string, Sent][] = [
     ['path', 'the files', { path: '/v1/files' }],
     ['path', 'data hidden in the path', { path: `/v1/${secret}` }],
@@ -167,6 +171,19 @@ describe('a request that breaks a rule (specs/002 V3)', () => {
       'field',
       'a field that does not exist',
       { body: JSON.stringify({ ...plain, teleport: secret }) },
+    ],
+    ['tool', 'a tool type that does not exist', { body: withTool({ type: 'teleport_1' }) }],
+    ['block', 'a block that does not exist', { body: withBlock({ type: 'teleport' }) }],
+    [
+      'source',
+      "a file by address in a tool's result",
+      {
+        body: withBlock({
+          type: 'tool_result',
+          tool_use_id: 't',
+          content: [{ type: 'image', source: { type: 'url', url: `https://x/${secret}` } }],
+        }),
+      },
     ],
   ];
   it.each(cases)('is refused by %s: %s', async (rule, _name, sent) => {
