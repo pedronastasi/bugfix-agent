@@ -35,7 +35,10 @@ Two containers run on the job's machine:
 | Container          | Holds                                              | Can reach                                 |
 | ------------------ | -------------------------------------------------- | ----------------------------------------- |
 | The **box**        | the agent, a copy of the code and its dependencies | one Unix socket, shared by the gatekeeper |
-| The **gatekeeper** | the credential, and this spec's rules              | the socket and `api.anthropic.com`        |
+| The **gatekeeper** | the API key, and this spec's rules                 | the socket and `api.anthropic.com`        |
+
+A subscription's token is the exception: the box holds it (§ The key stays
+outside the box).
 
 The box starts with no network at all. Claude Code needs an address to call, so
 a small relay inside the box listens on `127.0.0.1` and copies bytes to the
@@ -102,7 +105,8 @@ that one. An agent can then read it. It still cannot send it anywhere but inside
 its proposal: its answer or the code it changes. `publish` searches both before
 anything is published (`specs/001`), but cannot recognise a token that was split
 up or encoded in a way it does not know. A caller who cannot accept that uses an
-API key. The run's summary says which of the two it used.
+API key. The summary GitHub shows on the run's page says which of the two it
+used.
 
 Either way the box can spend: the agent, or code it runs, may call the model
 until something stops it. The gatekeeper stops at 200 requests a run, unless the
@@ -130,8 +134,11 @@ rest. If the check cannot finish, that is a failure too (C2).
 
 The box closes every way out but one: the agent's own work. It can hide what it
 read inside a change or a sentence, and no gatekeeper sees that. What limits it
-is that the box holds one repository's code and nothing else, that `publish`
-writes only to that repository, and that a person reads the proposal.
+is that the box holds only the issue, its repository's code and any other code
+the caller lets the agent read, that `publish` writes only to the issue's
+repository, and that a person reads the proposal. So code the caller adds can
+end up in front of whoever reads that repository, and `specs/001` refuses to add
+private code to an investigation for a public one.
 
 The model also reads everything in the box, so the code goes to Anthropic. That
 is the caller's choice when they turn this on.
@@ -147,20 +154,22 @@ is the caller's choice when they turn this on.
    socket, root, a folder outside the box's that can be written, and a
    gatekeeper that passes on another key, the files' path or a tool Anthropic
    would run, or that refuses everything. It fails unless the check stops the
-   run each time, and also when the check crashes or takes too long.
+   run each time, and also when the check crashes or takes too long. The run's
+   summary must say which item failed.
 3. A test sends the gatekeeper one request for each rule in § The gatekeeper
    refuses, and fails if any reaches the fake API. It includes a field, a tool
    type and a content block that do not exist, and a file by address nested in a
    tool's result. It fails too if anything reaches a second server when the
    request names that server in its address or its `Host` header, or when the
    fake API answers with a redirect to it; or if a header the API does not
-   document arrives.
+   document arrives. Each refusal must name its rule in the answer, and its rule
+   and path in the log.
 4. A test runs the pinned Claude Code through the fence against the fake API. It
    fails unless a session that reads, edits and runs a command finishes with no
    refusal, with an API key and with a subscription's token.
 5. A test fails unless the fake API receives the real key and the box never
-   holds it, the log holds no content or credential, and the request after the
-   limit is refused.
+   holds it, the log holds no content or credential, the request after the limit
+   is refused, and the run's summary names the kind of credential used.
 6. By hand before the first release: one real session with an API key and one
    with a subscription's token.
 

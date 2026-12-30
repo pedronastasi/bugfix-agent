@@ -61,6 +61,11 @@ A settings file on the caller's default branch holds:
 - patterns to mask in what is published, paths that may not change, and the
   prefix of a commit's title.
 
+**Private code is not read for a public repository.** If the issue's repository
+is public and another the agent would read is not, the workflow stops: a
+proposal could carry one into the other. Between two private ones it is allowed,
+and whoever reads the first may come to see parts of the second.
+
 The author has no default. Without it anyone who can open an issue could start
 an investigation, so the workflow stops and says so.
 
@@ -92,7 +97,7 @@ is how a caller turns it off.
 | Job           | Runs                               | GitHub access                                          | Model credential      |
 | ------------- | ---------------------------------- | ------------------------------------------------------ | --------------------- |
 | `pick`        | our script                         | read pull requests, write issues                       | none                  |
-| `investigate` | the agent                          | read the code, held outside the fence                  | in the gatekeeper     |
+| `investigate` | the agent                          | read the code, held outside the fence                  | `specs/002`           |
 | `check`       | the tests, with the agent's change | read the code, held outside the fence                  | none                  |
 | `publish`     | our script                         | write code, pull requests and issues in one repository | only to search for it |
 
@@ -222,9 +227,10 @@ is pinned the same way, actions by commit and images by digest.
 ## Verification
 
 1. A test gives `pick` invented issues and fails unless it takes only eligible
-   ones, oldest first; stops when no author is set; records the try before
-   anything else; does nothing while a secret is unset; and, by hand, passes
-   over the count of tries and a pull request closed unmerged, and nothing else.
+   ones, oldest first; stops when no author is set, or when a private repository
+   would be read for a public one; records the try before anything else; does
+   nothing while a secret is unset; and, by hand, passes over the count of tries
+   and a pull request closed unmerged, and nothing else.
 2. A test of the workflow fails unless each job has the access in its table and
    no more, none has `id-token`, and every action and image is pinned.
 3. The fence is verified by `specs/002`.
