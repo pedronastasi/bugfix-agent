@@ -98,9 +98,11 @@ every file, finds nothing to steal.
 **A subscription's token cannot be kept out.** Anthropic's terms do not let a
 project handle its users' sign-in for them, so Claude Code holds the token
 itself, unmodified, and the gatekeeper only checks that each request carries
-that one. An agent can then read it. It still cannot send it anywhere but in its
-own answer, where `publish` looks for it (`specs/001`). The run's summary says
-which of the two it used.
+that one. An agent can then read it. It still cannot send it anywhere but inside
+its proposal: its answer or the code it changes. `publish` searches both before
+anything is published (`specs/001`), but cannot recognise a token that was split
+up or encoded in a way it does not know. A caller who cannot accept that uses an
+API key. The run's summary says which of the two it used.
 
 Either way the box can spend: the agent, or code it runs, may call the model
 until something stops it. The gatekeeper stops at 200 requests a run, unless the

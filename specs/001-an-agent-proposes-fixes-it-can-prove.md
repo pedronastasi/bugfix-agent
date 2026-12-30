@@ -56,7 +56,8 @@ A settings file on the caller's default branch holds:
   tests, and other repositories to read, at which version;
 - which issues to take: the label, the author, a text each must hold, and the
   start of a line that leaves one out;
-- the limits: issues in a run, turns, minutes, size of a change;
+- the limits: issues in a run, turns, minutes, calls to the model, size of a
+  change;
 - patterns to mask in what is published, paths that may not change, and the
   prefix of a commit's title.
 
@@ -88,12 +89,12 @@ is how a caller turns it off.
 
 ## Four jobs, so that no single one can do harm
 
-| Job           | Runs                               | GitHub access                                          | Model credential  |
-| ------------- | ---------------------------------- | ------------------------------------------------------ | ----------------- |
-| `pick`        | our script                         | read pull requests, write issues                       | none              |
-| `investigate` | the agent                          | read the code, held outside the fence                  | in the gatekeeper |
-| `check`       | the tests, with the agent's change | read the code, held outside the fence                  | none              |
-| `publish`     | our script                         | write code, pull requests and issues in one repository | none              |
+| Job           | Runs                               | GitHub access                                          | Model credential      |
+| ------------- | ---------------------------------- | ------------------------------------------------------ | --------------------- |
+| `pick`        | our script                         | read pull requests, write issues                       | none                  |
+| `investigate` | the agent                          | read the code, held outside the fence                  | in the gatekeeper     |
+| `check`       | the tests, with the agent's change | read the code, held outside the fence                  | none                  |
+| `publish`     | our script                         | write code, pull requests and issues in one repository | only to search for it |
 
 Each job asks a GitHub App of the caller's for a token with only its row. The
 jobs have `contents: read`, and none asks for `id-token`: a caller's cloud
@@ -149,8 +150,13 @@ the change, and comments that it did, when:
 
 The agent's words are masked with the caller's patterns, cut at 4,000 characters
 and shown as text: no mention, link or image, since viewing an image sends its
-address to another server. Text that looks like a credential stops the whole
-publication.
+address to another server. **Everything the agent made is searched for
+credentials**: its words, the whole patch, the names of the files in it, and the
+title and branch made from them. The search looks for the shapes of known keys
+and, when the caller uses a subscription, for that token itself, plain or in
+base64, hexadecimal or reversed. A match stops the whole publication: no pull
+request and no quoted text, only a comment that says why. `publish` gets the
+token for this search alone, and never prints it.
 
 It never merges or approves, and no setting makes it. The caller must have a
 ruleset that asks for a review on the default branch. `publish` reads the rules
@@ -167,7 +173,8 @@ An API key with a spending limit is the documented way. A caller may instead
 give the token `claude setup-token` makes from their own subscription. Claude
 Code then holds it, unmodified, and the gatekeeper only checks that each request
 carries that token and no other. So the second promise is weaker here: an agent
-could put the token in a proposal, where `publish` looks for it. **Ask Anthropic
+could put the token in its answer or in the code it changes. `publish` searches
+both, but a token split up or encoded another way would pass. **Ask Anthropic
 whether this may be offered before the first release**; if not, only the API key
 stays.
 
@@ -227,8 +234,9 @@ is pinned the same way, actions by commit and images by digest.
    reaches no host.
 5. A test runs `publish` against a fake GitHub and fails unless each proposal
    writes only what its row says, each refusal refuses, hostile text leaves no
-   mention, link, image or credential, and no program starts with the agent's
-   files.
+   mention, link or image, a credential in the answer, in the patch or in a
+   file's name stops everything, in each form it is searched in, and no program
+   starts with the agent's files.
 6. Before each release, the demonstration runs whole, and its results are
    published with it.
 
