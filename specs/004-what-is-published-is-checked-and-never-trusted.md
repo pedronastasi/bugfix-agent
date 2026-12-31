@@ -20,12 +20,12 @@ and all it is given may have been written by whoever wrote the error. So it
 builds each thing it writes from parts it has checked, and a part it does not
 recognise stops it (C2).
 
-| It gets                              | From          | Trusted                         |
-| ------------------------------------ | ------------- | ------------------------------- |
-| The repository, the issue, the try   | `pick`        | yes                             |
-| The settings, the model's name       | the caller    | yes                             |
-| The agent's answer, and its patch    | `investigate` | no                              |
-| Whether the fix is proved, and where | `check`       | yes, but not the texts it holds |
+| It gets                               | From          | Trusted                         |
+| ------------------------------------- | ------------- | ------------------------------- |
+| The repository, the issue, the try    | `pick`        | yes                             |
+| The settings as checked (`specs/005`) | `pick`        | yes                             |
+| The agent's answer, and its patch     | `investigate` | no                              |
+| Whether the fix is proved, and where  | `check`       | yes, but not the texts it holds |
 
 `check` also says which commit it proved the change on, and the patch's SHA-256.
 A patch with another one is refused, so what is published is what was proved.

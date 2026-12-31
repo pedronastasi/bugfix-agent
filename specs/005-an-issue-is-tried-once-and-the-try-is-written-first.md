@@ -144,10 +144,10 @@ answer the issue is not passed on, and the job fails.
 
 **Two runs can take the same issue.** So after writing, `pick` reads the
 comments again. If another one of the App records the same try with a lower id,
-that run has it. Ids and not times, since GitHub gives times in whole seconds
-and two can be equal. So this one changes its own comment to say so, without a
-mark, and leaves the issue. If the comments cannot be read again, nobody knows
-who has it: the issue is not passed on, and the job fails.
+that run has it, and this one changes its own comment to say so, without a mark,
+and leaves the issue. Ids decide and not times, since GitHub gives times in
+whole seconds and two can be equal. If the comments cannot be read again, nobody
+knows who has it: the issue is not passed on, and the job fails.
 
 The same holds for a change to a comment: if GitHub does not confirm it, the job
 fails. A job that fails passes on no issue at all, and the tries it recorded are

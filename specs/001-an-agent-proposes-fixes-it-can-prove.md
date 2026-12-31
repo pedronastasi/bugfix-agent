@@ -82,10 +82,10 @@ Rejected:
 ## An issue is tried once, and once more if it is reopened
 
 The oldest eligible issues go first. One is eligible if it is open, matches the
-settings, has no pull request of this workflow open or closed unmerged, and was
-never tried, or was tried once and has been reopened since. The second try is
-given the first one's result and what the team wrote after it. After that it is
-a person's.
+settings, has no pull request of this workflow open or closed unmerged, has no
+try still going, and was never tried, or was tried once and has been reopened
+since. The second try is given the first one's result and what the team wrote
+after it. After that it is a person's.
 
 The try is recorded as a comment before the agent starts. A run that dies half
 way has used it, and does not repeat every day at someone's expense. The next
