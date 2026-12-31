@@ -1,6 +1,6 @@
 {
   "name": "bugfix-agent",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "private": true,
   "description": "An AI agent that investigates production errors and proposes fixes, each backed by a test that fails without the fix and passes with it.",
   "homepage": "https://github.com/pedronastasi/bugfix-agent#readme",
