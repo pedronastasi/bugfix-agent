@@ -50,7 +50,8 @@ A project calls it from a workflow of its own, which decides when it runs and
 passes the secrets. The run belongs to the caller, and so do its logs. One
 caller can cover many repositories.
 
-A settings file on the caller's default branch (`specs/005`) holds:
+A settings file on the caller's default branch, `.github/bugfix-agent.json`
+(`specs/005`), holds:
 
 - the repositories, and for each its install and test commands, which files are
   tests, and other repositories to read, at which version;

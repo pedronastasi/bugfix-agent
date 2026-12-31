@@ -14,7 +14,8 @@ What this says of GitHub was read in its documentation on 2026-12-31.
 
 ## The settings are read whole, or nothing starts
 
-The settings are one JSON file on the default branch of the caller's repository:
+The settings are one JSON file, `.github/bugfix-agent.json`, on the default
+branch of the caller's repository:
 
 ```json
 {
@@ -117,10 +118,14 @@ ours is a mark that GitHub does not show:
 | Comment                          | Written by | First line                             |
 | -------------------------------- | ---------- | -------------------------------------- |
 | A try begins                     | `pick`     | `<!-- bugfix-agent: try 1 started -->` |
+| It died, in the same comment     | `pick`     | `<!-- bugfix-agent: try 1 dead -->`    |
 | Its result, if that is a comment | `publish`  | `<!-- bugfix-agent: try 1 result -->`  |
 
-A result can also be a pull request, from the branch
-`bugfix-agent/issue-12-try-1`, in the same repository.
+A try that comes after others has the number after the highest one recorded.
+
+A result can also be a pull request, from a branch of the same repository named
+exactly `bugfix-agent/issue-<issue>-try-<try>`, such as
+`bugfix-agent/issue-12-try-1`.
 
 Anyone can write that line in a comment, or give a fork's branch that name, and
 so use up the tries of an issue or block it. So a mark counts only in a comment
@@ -138,26 +143,28 @@ passes the issue on only if GitHub confirms it. A write is sent once: without an
 answer the issue is not passed on, and the job fails.
 
 **Two runs can take the same issue.** So after writing, `pick` reads the
-comments again. If an earlier one of the App records the same try, that run has
-it: this one changes its own comment to say so, without a mark, and leaves the
-issue.
+comments again. If another one of the App records the same try with a lower id,
+that run has it. Ids and not times, since GitHub gives times in whole seconds
+and two can be equal. So this one changes its own comment to say so, without a
+mark, and leaves the issue.
 
 **A try with no result after 24 hours is dead.** Until then its issue is left
 alone. After that, the next run changes the try's comment to say that it did not
-finish. It was a try all the same. The time is chosen, not measured: longer than
-a run should take, and shorter than the wait of a person who asks why nothing
-came.
+finish, and its mark from `started` to `dead`, so it is done once. It was a try
+all the same. If a result comes later, the result counts. The time is chosen,
+not measured: longer than a run should take, and shorter than the wait of a
+person who asks why nothing came.
 
 ## A later try knows what the last one said, and what the team answered
 
 A try after the first gets the last result: the comment, or the text of the pull
 request and whether it was merged. If the try died, it gets that.
 
-It also gets the comments written on the issue since that result, or since a
-dead try began, by people whom GitHub calls the repository's owner, members or
-collaborators. That is how "wrong, look at the rounding" reaches the agent.
-Those of anyone else are left out, and so are those of bots: in a public
-repository, any stranger could be giving the orders.
+It also gets the comments written on the issue since that result was written or
+its pull request opened, or since a dead try began, by people whom GitHub calls
+the repository's owner, members or collaborators. That is how "wrong, look at
+the rounding" reaches the agent. Those of anyone else are left out, and so are
+those of bots: in a public repository, any stranger could be giving the orders.
 
 A first try gets no comments, only the issue's title and text.
 
@@ -198,8 +205,9 @@ other one was not, by its number. They hold no text from an issue.
    anything is written when a read fails, at each read in turn; if an issue is
    passed on when its comment gets an error or no answer; or if a write is sent
    twice.
-8. A test runs two at once on one issue, in each order, and fails unless exactly
-   one passes it on.
+8. A test runs two at once on one issue, in each order and with comments of the
+   same second, and fails unless exactly one, that of the lower id, passes it
+   on.
 9. A test moves the clock, and fails unless a try with no result blocks its
    issue for 24 hours, reopened or not and by hand too, and is marked as dead
    after, once, and counts as a try.

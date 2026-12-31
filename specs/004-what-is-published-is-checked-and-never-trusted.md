@@ -105,13 +105,13 @@ as data, judges it by the rules above, and builds the commit through GitHub's
 API. It never writes one of those files on its own disk, and runs none.
 
 The commit's parent is the commit that was proved, not the newest one, so the
-branch holds exactly what passed. The branch's name is made of the issue's
-number and the try's, such as `bugfix-agent/issue-12-try-1`. If it exists
-already, nothing is written and the job fails. If the pull request was not
-opened, the branch just made is deleted, and that is the only thing `publish`
-ever deletes. When GitHub did not answer, it first looks whether the pull
-request is there, since deleting its branch would close it. If it cannot tell,
-the branch stays.
+branch holds exactly what passed. The branch is named exactly
+`bugfix-agent/issue-<issue>-try-<try>`, with the two numbers, since `pick` looks
+for that name (`specs/005`). If it exists already, nothing is written and the
+job fails. If the pull request was not opened, the branch just made is deleted,
+and that is the only thing `publish` ever deletes. When GitHub did not answer,
+it first looks whether the pull request is there, since deleting its branch
+would close it. If it cannot tell, the branch stays.
 
 ## The caller's own CI waits until a person has read the change
 
