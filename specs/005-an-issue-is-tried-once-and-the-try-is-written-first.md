@@ -1,5 +1,7 @@
 ---
-status: specified
+status: implemented
+implemented: 2026-12-31
+pr: 20
 constitution: [C2]
 ---
 
@@ -49,6 +51,10 @@ with a default: `issues` in a run, 1; `requests` to the model, 200
 (`specs/002`); `files`, 10, and `lines`, 400 (`specs/004`). The rest must be
 there.
 
+An empty text stops the run wherever it is, since an empty filter would match
+everything. Only `titlePrefix` may be empty, which is the same as leaving it out.
+Of the lists, `reads`, `mask` and `paths` may be empty.
+
 **The reflexive reader ignores what it does not know**, so a misspelt `"author"`
 would be a filter that filters nothing. Here an unknown name, a missing one, a
 value of another type, a pattern that is not valid, a provider that is not in
@@ -59,7 +65,10 @@ and nothing has been written yet (C2).
 could start an investigation.
 
 All the repositories have the same owner, since a GitHub App's token reaches one
-account. A run for another owner is another caller.
+account. A run for another owner is another caller. One repository listed twice
+stops the run too, since its issues would be taken twice, and so does a comma in
+the label, which GitHub reads as two labels. The patterns of `mask` are
+JavaScript's, with the flag `u`, and whoever uses them must use it too.
 
 Rejected: **YAML**, which people expect here. Node does not read it, and this
 would be the only package the program needs to run, installed in a job that can
@@ -154,8 +163,9 @@ fails. A job that fails passes on no issue at all, and the tries it recorded are
 used.
 
 **A try with no result after 24 hours is dead.** Until then its issue is left
-alone. After that, the next run changes the try's comment to say that it did not
-finish, and its mark from `started` to `dead`, so it is done once. It was a try
+alone. After that, the next run that finds the issue open and matching the
+settings changes the try's comment to say that it did not finish, and its mark
+from `started` to `dead`, so it is done once. It was a try
 all the same. If a result comes later, the result counts. The time is chosen,
 not measured: longer than a run should take, and shorter than the wait of a
 person who asks why nothing came.
