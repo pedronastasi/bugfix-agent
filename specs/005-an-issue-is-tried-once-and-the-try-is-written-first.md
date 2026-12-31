@@ -146,7 +146,12 @@ answer the issue is not passed on, and the job fails.
 comments again. If another one of the App records the same try with a lower id,
 that run has it. Ids and not times, since GitHub gives times in whole seconds
 and two can be equal. So this one changes its own comment to say so, without a
-mark, and leaves the issue.
+mark, and leaves the issue. If the comments cannot be read again, nobody knows
+who has it: the issue is not passed on, and the job fails.
+
+The same holds for a change to a comment: if GitHub does not confirm it, the job
+fails. A job that fails passes on no issue at all, and the tries it recorded are
+used.
 
 **A try with no result after 24 hours is dead.** Until then its issue is left
 alone. After that, the next run changes the try's comment to say that it did not
@@ -203,8 +208,8 @@ other one was not, by its number. They hold no text from an issue.
    account. It fails if any counts.
 7. A test fails unless the try is recorded before the issue is passed on; if
    anything is written when a read fails, at each read in turn; if an issue is
-   passed on when its comment gets an error or no answer; or if a write is sent
-   twice.
+   passed on when its comment, the reading after it or a change to a comment
+   gets an error or no answer; or if a write is sent twice.
 8. A test runs two at once on one issue, in each order and with comments of the
    same second, and fails unless exactly one, that of the lower id, passes it
    on.
