@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.1 (2026-12-30)
+
+## What's Changed
+* docs: give what is published a spec of its own (spec 004) by @pedronastasi in https://github.com/pedronastasi/bugfix-agent/pull/14
+
+
+**Full Changelog**: https://github.com/pedronastasi/bugfix-agent/compare/v0.3.0...v0.3.1
+
 ## 0.3.0 (2026-12-30)
 
 ## What's Changed
