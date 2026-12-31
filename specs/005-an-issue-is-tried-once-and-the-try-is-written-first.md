@@ -91,6 +91,9 @@ An issue is eligible if all of this holds:
 - its text holds `contains`, and no line of it starts with `skipLine`;
 - no pull request of this workflow for it is open, or was closed without being
   merged;
+- no try of it is still going, which is one with no result that began less than
+  24 hours ago (§ The try is written before the agent starts), even if the issue
+  has been reopened since;
 - it was never tried, or it was tried once and has been reopened since the try
   began. After a second try it is a person's.
 
@@ -198,7 +201,8 @@ other one was not, by its number. They hold no text from an issue.
 8. A test runs two at once on one issue, in each order, and fails unless exactly
    one passes it on.
 9. A test moves the clock, and fails unless a try with no result blocks its
-   issue for 24 hours and is marked as dead after, once, and counts as a try.
+   issue for 24 hours, reopened or not and by hand too, and is marked as dead
+   after, once, and counts as a try.
 10. A test fails unless a later try gets the last result, for a comment, a pull
     request merged and one closed, and a dead try; and the comments since then
     by an owner, a member and a collaborator, and by no one else, no bot, and
