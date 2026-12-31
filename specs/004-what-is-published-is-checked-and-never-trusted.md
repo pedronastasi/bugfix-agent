@@ -106,11 +106,12 @@ API. It never writes one of those files on its own disk, and runs none.
 
 The commit's parent is the commit that was proved, not the newest one, so the
 branch holds exactly what passed. The branch's name is made of the issue's
-number and the try's. If it exists already, nothing is written and the job
-fails. If the pull request was not opened, the branch just made is deleted, and
-that is the only thing `publish` ever deletes. When GitHub did not answer, it
-first looks whether the pull request is there, since deleting its branch would
-close it. If it cannot tell, the branch stays.
+number and the try's, such as `bugfix-agent/issue-12-try-1`. If it exists
+already, nothing is written and the job fails. If the pull request was not
+opened, the branch just made is deleted, and that is the only thing `publish`
+ever deletes. When GitHub did not answer, it first looks whether the pull
+request is there, since deleting its branch would close it. If it cannot tell,
+the branch stays.
 
 ## The caller's own CI waits until a person has read the change
 
@@ -165,6 +166,9 @@ and the issue's number, and `[skip ci]`.
 | A `fix` that is refused            | one comment on the issue                      |
 | Any other outcome                  | one comment on the issue                      |
 | An unreadable answer, a credential | one comment on the issue, with our words only |
+
+Each comment starts with the mark of a result, by which `pick` knows that the
+try ended (`specs/005`).
 
 The pull request says, in this order: which existing tests it edits or deletes,
 if any; that the fix is proved, and how the tests failed without it; the agent's
