@@ -20,12 +20,12 @@ and all it is given may have been written by whoever wrote the error. So it
 builds each thing it writes from parts it has checked, and a part it does not
 recognise stops it (C2).
 
-| It gets                              | From          | Trusted                         |
-| ------------------------------------ | ------------- | ------------------------------- |
-| The repository, the issue, the try   | `pick`        | yes                             |
-| The settings, the model's name       | the caller    | yes                             |
-| The agent's answer, and its patch    | `investigate` | no                              |
-| Whether the fix is proved, and where | `check`       | yes, but not the texts it holds |
+| It gets                               | From          | Trusted                         |
+| ------------------------------------- | ------------- | ------------------------------- |
+| The repository, the issue, the try    | `pick`        | yes                             |
+| The settings as checked (`specs/005`) | `pick`        | yes                             |
+| The agent's answer, and its patch     | `investigate` | no                              |
+| Whether the fix is proved, and where  | `check`       | yes, but not the texts it holds |
 
 `check` also says which commit it proved the change on, and the patch's SHA-256.
 A patch with another one is refused, so what is published is what was proved.
@@ -105,12 +105,13 @@ as data, judges it by the rules above, and builds the commit through GitHub's
 API. It never writes one of those files on its own disk, and runs none.
 
 The commit's parent is the commit that was proved, not the newest one, so the
-branch holds exactly what passed. The branch's name is made of the issue's
-number and the try's. If it exists already, nothing is written and the job
-fails. If the pull request was not opened, the branch just made is deleted, and
-that is the only thing `publish` ever deletes. When GitHub did not answer, it
-first looks whether the pull request is there, since deleting its branch would
-close it. If it cannot tell, the branch stays.
+branch holds exactly what passed. The branch is named exactly
+`bugfix-agent/issue-<issue>-try-<try>`, with the two numbers, since `pick` looks
+for that name (`specs/005`). If it exists already, nothing is written and the
+job fails. If the pull request was not opened, the branch just made is deleted,
+and that is the only thing `publish` ever deletes. When GitHub did not answer,
+it first looks whether the pull request is there, since deleting its branch
+would close it. If it cannot tell, the branch stays.
 
 ## The caller's own CI waits until a person has read the change
 
@@ -165,6 +166,9 @@ and the issue's number, and `[skip ci]`.
 | A `fix` that is refused            | one comment on the issue                      |
 | Any other outcome                  | one comment on the issue                      |
 | An unreadable answer, a credential | one comment on the issue, with our words only |
+
+Each comment starts with the mark of a result, by which `pick` knows that the
+try ended (`specs/005`).
 
 The pull request says, in this order: which existing tests it edits or deletes,
 if any; that the fix is proved, and how the tests failed without it; the agent's

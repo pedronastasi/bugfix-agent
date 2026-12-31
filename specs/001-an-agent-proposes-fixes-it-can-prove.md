@@ -50,7 +50,8 @@ A project calls it from a workflow of its own, which decides when it runs and
 passes the secrets. The run belongs to the caller, and so do its logs. One
 caller can cover many repositories.
 
-A settings file on the caller's default branch holds:
+A settings file on the caller's default branch, `.github/bugfix-agent.json`
+(`specs/005`), holds:
 
 - the repositories, and for each its install and test commands, which files are
   tests, and other repositories to read, at which version;
@@ -65,7 +66,9 @@ A settings file on the caller's default branch holds:
 **Private code is not read for a public repository.** If the issue's repository
 is public and another the agent would read is not, the workflow stops: a
 proposal could carry one into the other. Between two private ones it is allowed,
-and whoever reads the first may come to see parts of the second.
+and whoever reads the first may come to see parts of the second. It stops too if
+the caller's own repository is more visible than one it covers, since the run's
+files can be read there.
 
 The author has no default. Without it anyone who can open an issue could start
 an investigation, so the workflow stops and says so.
@@ -79,9 +82,10 @@ Rejected:
 ## An issue is tried once, and once more if it is reopened
 
 The oldest eligible issues go first. One is eligible if it is open, matches the
-settings, has no pull request of this workflow open or closed unmerged, and was
-never tried, or was tried once and has been reopened since. The second try is
-given the first one's result. After that it is a person's.
+settings, has no pull request of this workflow open or closed unmerged, has no
+try still going, and was never tried, or was tried once and has been reopened
+since. The second try is given the first one's result and what the team wrote
+after it. After that it is a person's.
 
 The try is recorded as a comment before the agent starts. A run that dies half
 way has used it, and does not repeat every day at someone's expense. The next
@@ -91,7 +95,7 @@ By hand, the workflow takes one issue whatever its tries, and passes over a pull
 request closed unmerged, since a person is asking. The other rules hold.
 
 While a secret is unset, every job skips its steps and none fails. Unsetting one
-is how a caller turns it off.
+is how a caller turns it off. `specs/005` defines all of this.
 
 ## Four jobs, so that no single one can do harm
 
@@ -214,12 +218,7 @@ is pinned the same way, actions by commit and images by digest.
 
 ## Verification
 
-1. A test gives `pick` invented issues and fails unless it takes only eligible
-   ones, oldest first; stops when no author is set, or when a private repository
-   would be read for a public one; records the try before anything else; does
-   nothing while a secret is unset; stops when the provider is not on the list
-   or no model is set; and, by hand, passes over the count of tries and a pull
-   request closed unmerged, and nothing else.
+1. What is taken is verified by `specs/005`.
 2. A test of the workflow fails unless each job has the access in its table and
    no more, none has `id-token`, and every action and image is pinned.
 3. The fence is verified by `specs/002`.
