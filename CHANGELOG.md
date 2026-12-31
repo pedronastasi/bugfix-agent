@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.0 (2026-12-31)
+
+## What's Changed
+* feat: choose the issues and write each try first (spec 005) by @pedronastasi in https://github.com/pedronastasi/bugfix-agent/pull/20
+* ci: move the DeepSeek reviewer to v0.15.0, which blocks design breaches by @pedronastasi in https://github.com/pedronastasi/bugfix-agent/pull/22
+
+
+**Full Changelog**: https://github.com/pedronastasi/bugfix-agent/compare/v0.3.2...v0.4.0
+
 ## 0.3.2 (2026-12-31)
 
 ## What's Changed
