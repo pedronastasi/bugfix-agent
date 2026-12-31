@@ -12,11 +12,11 @@ test fails the check.
 
 | Spec                                                                                                                     | Status      | Implemented | PR  | Tests | Constitution | ADRs   |
 | ------------------------------------------------------------------------------------------------------------------------ | ----------- | ----------- | --- | ----- | ------------ | ------ |
-| [000 — Constitution](000-constitution.md)                                                                                | standing    | —           | —   | 1     | —            | —      |
+| [000 — Constitution](000-constitution.md)                                                                                | standing    | —           | —   | 2     | —            | —      |
 | [001 — An Agent Proposes Fixes It Can Prove](001-an-agent-proposes-fixes-it-can-prove.md)                                | specified   | —           | —   | —     | —            | [0001] |
 | [002 — The Fence Passes On Only Calls to the Model](002-the-fence-passes-on-only-calls-to-the-model.md)                  | implemented | 2026-12-30  | #8  | 6     | C2           | [0001] |
 | [003 — A Fix Is Proved by Three Runs of the Tests](003-a-fix-is-proved-by-three-runs-of-the-tests.md)                    | implemented | 2026-12-30  | #10 | 4     | C2           | —      |
 | [004 — What Is Published Is Checked and Never Trusted](004-what-is-published-is-checked-and-never-trusted.md)            | specified   | —           | —   | —     | C2, C3       | —      |
-| [005 — An Issue Is Tried Once, and the Try Is Written First](005-an-issue-is-tried-once-and-the-try-is-written-first.md) | specified   | —           | —   | —     | C2           | —      |
+| [005 — An Issue Is Tried Once, and the Try Is Written First](005-an-issue-is-tried-once-and-the-try-is-written-first.md) | implemented | 2026-12-31  | —   | 4     | C2           | —      |
 
 [0001]: ../docs/adr/0001-pi-runs-the-agent-so-any-model-can.md

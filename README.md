@@ -5,8 +5,9 @@ and proposes a fix with proof: a test that failed without the fix and passed
 with it. It never merges.
 
 **It cannot be used yet.** The design is in
-[spec 001](specs/001-an-agent-proposes-fixes-it-can-prove.md). Two parts are
-built: the closed box the agent runs in, and the check that proves a fix.
+[spec 001](specs/001-an-agent-proposes-fixes-it-can-prove.md). Three parts
+are built: the choice of issues, the closed box the agent runs in, and the check
+that proves a fix.
 
 The agent is [Pi](https://pi.dev/), with
 the model each caller chooses, and the box lets out nothing but calls to that
@@ -18,6 +19,11 @@ of the change, and with the whole change. They must pass, fail and pass, in
 containers with no network, as
 [spec 003](specs/003-a-fix-is-proved-by-three-runs-of-the-tests.md) says.
 `pnpm test:check` tries it with Docker, on invented projects.
+
+The choice takes the oldest issues that match the caller's settings, and writes
+each try on its issue before the agent starts, as
+[spec 005](specs/005-an-issue-is-tried-once-and-the-try-is-written-first.md)
+says, with an example of the settings.
 
 ## The provider and its key
 

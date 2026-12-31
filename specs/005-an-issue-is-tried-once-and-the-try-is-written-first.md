@@ -1,5 +1,6 @@
 ---
-status: specified
+status: implemented
+implemented: 2026-12-31
 constitution: [C2]
 ---
 
@@ -59,7 +60,10 @@ and nothing has been written yet (C2).
 could start an investigation.
 
 All the repositories have the same owner, since a GitHub App's token reaches one
-account. A run for another owner is another caller.
+account. A run for another owner is another caller. One repository listed twice
+stops the run too, since its issues would be taken twice, and so does a comma in
+the label, which GitHub reads as two labels. The patterns of `mask` are
+JavaScript's, with the flag `u`, and whoever uses them must use it too.
 
 Rejected: **YAML**, which people expect here. Node does not read it, and this
 would be the only package the program needs to run, installed in a job that can
@@ -154,8 +158,9 @@ fails. A job that fails passes on no issue at all, and the tries it recorded are
 used.
 
 **A try with no result after 24 hours is dead.** Until then its issue is left
-alone. After that, the next run changes the try's comment to say that it did not
-finish, and its mark from `started` to `dead`, so it is done once. It was a try
+alone. After that, the next run that finds the issue open and matching the
+settings changes the try's comment to say that it did not finish, and its mark
+from `started` to `dead`, so it is done once. It was a try
 all the same. If a result comes later, the result counts. The time is chosen,
 not measured: longer than a run should take, and shorter than the wait of a
 person who asks why nothing came.
