@@ -50,6 +50,16 @@ describe('the settings (specs/005 V1)', () => {
     });
   });
 
+  it('may have an empty prefix and empty lists, as when they are left out', () => {
+    for (const [path, empty] of [
+      ['titlePrefix', ''],
+      ['mask', []],
+      ['paths', []],
+      ['repositories.0.reads', []],
+    ] as const)
+      expect(readSettings(exampleWith(path, empty))).toEqual(readSettings(exampleWith(path)));
+  });
+
   it('keep the limits that are given', () => {
     const limits = { agentMinutes: 1, stepMinutes: 2, issues: 3, requests: 4, files: 5, lines: 6 };
     expect(readSettings(exampleWith('limits', limits)).limits).toEqual(limits);
@@ -129,6 +139,8 @@ describe('the settings (specs/005 V1)', () => {
     ['mask.0', 'customer-('],
     ['paths', 'db/**'],
     ['paths.0', {}],
+    ['paths.0', ''],
+    ['mask.0', ''],
     ['titlePrefix', 1],
   ])('stop the run when %s is %j', (path, value) => {
     const name = path.replace(/\.(\d)/g, '[$1]');

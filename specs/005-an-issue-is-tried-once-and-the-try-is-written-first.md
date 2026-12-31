@@ -51,6 +51,10 @@ with a default: `issues` in a run, 1; `requests` to the model, 200
 (`specs/002`); `files`, 10, and `lines`, 400 (`specs/004`). The rest must be
 there.
 
+An empty text stops the run wherever it is, since an empty filter would match
+everything. Only `titlePrefix` may be empty, which is the same as leaving it out.
+Of the lists, `reads`, `mask` and `paths` may be empty.
+
 **The reflexive reader ignores what it does not know**, so a misspelt `"author"`
 would be a filter that filters nothing. Here an unknown name, a missing one, a
 value of another type, a pattern that is not valid, a provider that is not in

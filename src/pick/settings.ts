@@ -54,8 +54,14 @@ function fields(value: unknown, at: string, required: string[], optional: string
   };
 }
 
-function text(value: unknown, at: string): string {
+function textOrNone(value: unknown, at: string): string {
   if (typeof value !== 'string') throw new Stop(`${at}: must be a text`);
+  return value;
+}
+
+/** An empty one would match everything, or nothing. */
+function text(given: unknown, at: string): string {
+  const value = textOrNone(given, at);
   if (!value.trim()) throw new Stop(`${at}: is empty`);
   return value;
 }
@@ -200,7 +206,7 @@ export function readSettings(json: string): Settings {
     limits: get('limits', limits),
     mask: or('mask', list(expression), []),
     paths: or('paths', list(text), []),
-    titlePrefix: or('titlePrefix', text, ''),
+    titlePrefix: or('titlePrefix', textOrNone, ''),
   };
 
   const ownerOf = (name: string) => name.split('/')[0]?.toLowerCase();
