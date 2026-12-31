@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.2 (2026-12-31)
+
+## What's Changed
+* docs: give the choice of issues a spec of its own (spec 005) by @pedronastasi in https://github.com/pedronastasi/bugfix-agent/pull/18
+* ci: name a release in the dev-standards pins, so Renovate follows them by @pedronastasi in https://github.com/pedronastasi/bugfix-agent/pull/17
+
+
+**Full Changelog**: https://github.com/pedronastasi/bugfix-agent/compare/v0.3.1...v0.3.2
+
 ## 0.3.1 (2026-12-30)
 
 ## What's Changed
